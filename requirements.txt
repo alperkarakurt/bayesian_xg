@@ -1,0 +1,16 @@
+# Python 3.11. Install with: pip install -r requirements.txt
+statsbombpy==1.22.0
+pandas==3.1.2
+duckdb==2.0.1
+pymc==5.28.5
+numpyro==0.22.0
+arviz==0.23.4
+scikit-learn==1.9.1
+matplotlib==3.11.2
+pytest==9.2.0
+jupyter==1.1.1
+
+# Not direct dependencies: numpyro pulls these in. Pinned because NumPyro
+# only works with a narrow range of JAX versions.
+jax==0.10.2
+jaxlib==0.10.2
