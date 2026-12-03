@@ -15,10 +15,12 @@ from src.common import connect
 GOAL_X, GOAL_Y = 120.0, 40.0  # centre of the goal mouth
 HALF_GOAL_WIDTH = 4.0         # posts at y = 36 and y = 44
 
-# Play patterns with fewer shots than this are merged into "Other". At a goal
-# rate near 9%, 200 shots hold only about 18 goals, too few to estimate a
-# coefficient of their own. The counts behind this are in NOTES.md (M2).
+# Play patterns with fewer shots than this are folded into Regular Play, the
+# reference category. At a goal rate near 9.5%, 200 shots hold only about 19
+# goals, too few to estimate a coefficient of their own. The counts behind
+# this are in NOTES.md (M2).
 MIN_PLAY_PATTERN_SHOTS = 200
+COMMON_PLAY_PATTERN = "Regular Play"
 
 
 # ---------- geometry ----------
@@ -76,11 +78,11 @@ def assist_type(assisted, is_cross, is_through_ball, is_cutback):
     return "other pass"
 
 
-def merge_rare(labels, min_count):
-    """Replace labels seen fewer than min_count times with "Other"."""
+def merge_rare(labels, min_count, into):
+    """Replace labels seen fewer than min_count times with `into`."""
     counts = labels.value_counts()
     rare = counts[counts < min_count].index
-    return labels.where(~labels.isin(rare), "Other")
+    return labels.where(~labels.isin(rare), into)
 
 
 # ---------- build the table ----------
@@ -118,7 +120,7 @@ def build_features(shots):
     f["first_time"] = shots["first_time"].astype(int)
     f["under_pressure"] = shots["under_pressure"].astype(int)
     f["is_free_kick"] = (shots["shot_type"] == "Free Kick").astype(int)
-    f["play_pattern"] = merge_rare(shots["play_pattern"], MIN_PLAY_PATTERN_SHOTS)
+    f["play_pattern"] = merge_rare(shots["play_pattern"], MIN_PLAY_PATTERN_SHOTS, into=COMMON_PLAY_PATTERN)
     f["assist_type"] = [
         assist_type(*flags)
         for flags in zip(shots["assisted"], shots["is_cross"], shots["is_through_ball"], shots["is_cutback"])
@@ -128,7 +130,7 @@ def build_features(shots):
 
 def print_counts(shots, features):
     """The counts behind the two judgement calls in this step."""
-    print("Shots per raw play pattern (merge threshold:", MIN_PLAY_PATTERN_SHOTS, "):")
+    print(f"Shots per raw play pattern (under {MIN_PLAY_PATTERN_SHOTS} shots are folded into {COMMON_PLAY_PATTERN}):")
     print(shots["play_pattern"].value_counts().to_string(), "\n")
 
     flags = shots.loc[shots["assisted"], ["is_cross", "is_through_ball", "is_cutback"]]
@@ -148,7 +150,8 @@ def main():
 
     con.register("features_df", features)
     con.execute("CREATE OR REPLACE TABLE features AS SELECT * FROM features_df")
-    n, goals = con.sql("SELECT count(*), sum(is_goal) FROM features").fetchall()[0]
+    con.unregister("features_df")
+    n, goals = con.sql("SELECT count(*), sum(is_goal)::INT FROM features").fetchall()[0]
     print(f"features table: {n} non-penalty shots, {goals} goals")
     con.close()
 

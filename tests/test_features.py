@@ -2,10 +2,11 @@
 
 import math
 
+import pandas as pd
 import pytest
 
 from src.common import DB_PATH, connect
-from src.features import assist_type, body_part_group, shot_angle, shot_distance
+from src.features import assist_type, body_part_group, merge_rare, shot_angle, shot_distance
 
 
 # ---------- geometry: three hand-checked locations ----------
@@ -83,3 +84,9 @@ def test_features_hold_every_non_penalty_shot_once():
     finally:
         con.close()
     assert n_features == n_distinct == n_non_penalty
+
+
+def test_rare_labels_are_folded_into_the_given_label():
+    labels = pd.Series(["Regular Play"] * 5 + ["From Corner"] * 3 + ["Other"])
+    merged = merge_rare(labels, min_count=3, into="Regular Play")
+    assert merged.value_counts().to_dict() == {"Regular Play": 6, "From Corner": 3}
