@@ -12,7 +12,7 @@ No match has shots in both sets.
 | Constant rate (training goal rate for every shot) | 0.3020 | 0.0816 | 725.4 ± 25.6 | 673 |
 | Baseline (logistic regression) | 0.2516 | 0.0708 | 709.8 ± 23.4 | 673 |
 | StatsBomb xG | 0.2386 | 0.0669 | 673.0 ± 22.5 | 673 |
-| Bayesian, population xG (θ = 0) | pending | pending | pending | pending |
+| Bayesian, population xG (θ = 0) | 0.2515 | 0.0708 | 697.2 ± 23.2 | 673 |
 
 Lower log loss and Brier score are better. Predicted goals is the sum of a model's
 probabilities over the test shots, ± one standard deviation of the actual total if the

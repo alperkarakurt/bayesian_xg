@@ -164,6 +164,7 @@ def plot_calibration(predictions):
     plt.rcParams["font.family"] = ["Segoe UI", "DejaVu Sans"]
     fig, ax = plt.subplots(figsize=(6.2, 5.6))
     top = 0
+    ends = []  # (label, x, y) of each line's last point, labelled after the loop
     for model in ["Baseline", "StatsBomb", "Bayesian"]:
         m = predictions[predictions["model"] == model]
         if m.empty:
@@ -173,11 +174,18 @@ def plot_calibration(predictions):
         ax.plot(bins["predicted"], bins["actual"], color=style["color"], marker=style["marker"],
                 lw=2, ms=7, mec="white", mew=1.5, label=MODEL_LABELS[model], zorder=3)
         last = bins.iloc[-1]
-        ax.annotate(model if model != "StatsBomb" else "StatsBomb xG", (last["predicted"], last["actual"]),
-                    xytext=(6, 0), textcoords="offset points", va="center", fontsize=9, color=INK)
+        ends.append((model if model != "StatsBomb" else "StatsBomb xG", last["predicted"], last["actual"]))
         top = max(top, bins["predicted"].max(), bins["actual"].max())
 
     lim = top * 1.12
+    # Direct labels at the line ends. Lines that end close together would get
+    # overlapping labels, so labels are stacked at least `gap` apart vertically.
+    gap = 0.035 * lim
+    label_y = None
+    for label, x, y in sorted(ends, key=lambda e: e[2]):
+        label_y = y if label_y is None else max(y, label_y + gap)
+        ax.annotate(label, (x, y), xytext=(x + 0.03 * lim, label_y), textcoords="data",
+                    va="center", fontsize=9, color=INK)
     ax.plot([0, lim], [0, lim], color=INK_2, lw=0.8, zorder=1)
     # Label the diagonal halfway along, just below the line, clear of the model lines' ends.
     ax.text(lim * 0.6, lim * 0.58, "perfect calibration", rotation=45, ha="center", va="top",
