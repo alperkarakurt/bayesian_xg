@@ -3,6 +3,7 @@
 from pathlib import Path
 
 import duckdb
+import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA_DIR = ROOT / "data"
@@ -33,3 +34,20 @@ def connect(read_only=False):
     """Open the project's DuckDB file."""
     DATA_DIR.mkdir(exist_ok=True)
     return duckdb.connect(str(DB_PATH), read_only=read_only)
+
+
+def table_exists(con, name):
+    return name in {t for (t,) in con.sql("SHOW TABLES").fetchall()}
+
+
+def save_test_predictions(con, shot_ids, model, p):
+    """Replace one model's rows in test_predictions(shot_id, model, p).
+
+    Every model writes its test-set probabilities here, and src/evaluate.py
+    scores them all from this one table.
+    """
+    con.execute("CREATE TABLE IF NOT EXISTS test_predictions (shot_id VARCHAR, model VARCHAR, p DOUBLE)")
+    con.execute("DELETE FROM test_predictions WHERE model = ?", [model])
+    con.register("rows_df", pd.DataFrame({"shot_id": list(shot_ids), "model": model, "p": p}))
+    con.execute("INSERT INTO test_predictions SELECT * FROM rows_df")
+    con.unregister("rows_df")

@@ -2,6 +2,7 @@
 
 SQL does the join and the filter; pandas does the geometry and the labels.
 The result goes to the DuckDB `features` table, which every later step reads.
+This step also writes the `split` table (train/test by match, see src/design.py).
 
 Usage:
     python -m src.features
@@ -10,6 +11,7 @@ Usage:
 import numpy as np
 
 from src.common import connect
+from src.design import write_split
 
 # StatsBomb pitch: 120 x 80, and the shooting team always attacks x = 120.
 GOAL_X, GOAL_Y = 120.0, 40.0  # centre of the goal mouth
@@ -153,6 +155,21 @@ def main():
     con.unregister("features_df")
     n, goals = con.sql("SELECT count(*), sum(is_goal)::INT FROM features").fetchall()[0]
     print(f"features table: {n} non-penalty shots, {goals} goals")
+
+    write_split(con)
+    print("split table (train/test by match):")
+    print(con.sql("""
+        SELECT s.split,
+               count(DISTINCT s.match_id) AS matches,
+               count(f.shot_id) AS shots,
+               sum(f.is_goal)::INT AS goals,
+               round(100 * count(DISTINCT s.match_id) / sum(count(DISTINCT s.match_id)) OVER (), 1) AS pct_matches,
+               round(100 * count(f.shot_id) / sum(count(f.shot_id)) OVER (), 1) AS pct_shots
+        FROM split s
+        LEFT JOIN features f USING (match_id)
+        GROUP BY s.split
+        ORDER BY s.split DESC
+    """).df().to_string(index=False))
     con.close()
 
 
