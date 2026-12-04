@@ -173,18 +173,35 @@ Fitted on the first half of 2015/16 only (758 matches,
 | Everyone finishes like an average finisher | 2.23 | +0.125 | -0.099 to +0.374 |
 | First-half record carries over (goals − xG per shot) | 2.51 | +1.443 | +0.271 to +2.669 |
 | Model's shrunk finishing estimate | 2.20 | — | — |
+| Model with the shot-volume prior (M10) | 2.11 | -0.362 | -1.252 to +0.368 |
 
 Players with at least 30 first-half shots. **Carry-over:** of a player's first-half over-performance
 (goals − xG per shot), a share of **0.20** showed up in the second half (90% interval -0.02 to
-0.39). The raw record assumes 1; the model's forecasts assumed 0.09.
+0.39). The raw record assumes 1; the model's forecasts assumed 0.09, and the model with the
+shot-volume prior 0.09. As a group, these players scored +0.7 goals per 100
+second-half shots above an average finisher; the model forecast +0.2, and the model with the
+shot-volume prior +1.7.
+
+**Shot-volume prior (M10):** finishing skill rises by γ = +0.117 log-odds per SD of first-half shot
+volume (90% interval +0.055 to +0.181). Fit: max R-hat
+1.0047, 0 divergences.
 <!-- BACKTEST:END -->
 
 ![First-half records against second-half results](reports/backtest.png)
 
 The raw record is the clear loser: carrying a hot or cold first half forward over-forecasts both ends,
-and much less of a first-half streak lasts than it assumes. The model's forecasts are the best of the
-three, but over one season their edge over treating everyone as an average finisher is within the
-noise, and slightly more of a streak carried over than the model expected.
+and much less of a first-half streak lasts than it assumes. The model's forecasts beat it, but over one
+season their edge over treating everyone as an average finisher is within the noise, and slightly more
+of a streak carried over than the model expected.
+
+The green line tests a change to the model: centring each player's finishing skill on shot volume
+instead of one common average, because players who shoot more finish slightly better. The link is
+real in both data sets, and here it forecast individual players a little better, though within the
+noise. But it over-forecast
+the group (compare the green line with the black diamonds), and in MLS below it forecast worse, so the
+rankings keep the common average. A likely reason is that volume is partly caused by finishing: a
+player on a hot streak keeps getting picked and shoots more, so the fitted link includes luck that
+does not repeat.
 
 Full results, including every player with shots in both halves and the best first-half records, are in
 [reports/backtest.md](reports/backtest.md).
@@ -215,12 +232,18 @@ to 0.107.
 | Last season's record carries over (2025) | 5.75 | +27.624 | +10.837 to +50.989 |
 | Career record carries over (2013-2025) | 5.22 | +21.811 | +5.674 to +45.120 |
 | Model's shrunk finishing estimate | 2.33 | — | — |
+| Model with the shot-volume prior (M10) | 2.54 | +1.024 | -0.001 to +2.094 |
 
 Of a returning regular's career record above xG, a share of **-0.03** showed up in 2026
 (90% interval -0.11 to 0.07); of last season's record alone, -0.03
-(-0.11 to 0.06). The model's forecasts assumed 0.02. As a group, these
-regulars scored +0.9 goals per 100 shots more than an average 2026 finisher would have from the
-same chances; the model forecast +0.1.
+(-0.11 to 0.06). The model's forecasts assumed 0.02, and the model with the
+shot-volume prior -0.01. As a group, these regulars scored +0.9 goals per 100 shots more than
+an average 2026 finisher would have from the same chances; the model forecast +0.1, and the model
+with the shot-volume prior +1.9.
+
+**Shot-volume prior (M10):** in the 2013-2025 fit, finishing skill rises by γ = +0.131
+log-odds per SD of shots per season (90% interval +0.108 to
++0.155). The watch list below uses the common average.
 
 **Watch list for 2027** (fitted on 2013-2026; 142 players with at least 30 non-penalty shots
 in 2026; 0 of them have a 90% interval for θ above zero):
@@ -242,8 +265,9 @@ average. In the chart, the forecasts from past records (orange) climb steeply, b
 (black) stays roughly flat and close to the model's forecast (blue). The model, which pulls almost every
 record back to average, did as well as assuming everyone is average, and no better by a margin the data
 can confirm. One thing it missed: as a group, the regular shooters finished a little above the
-league-wide average, while the model forecast them close to it. A prior that pools players by position or
-shot volume, rather than all together, might pick that up.
+league-wide average, while the model forecast them close to it. Centring skill on shot volume (the green
+line) overcorrects: it forecast the regulars well above what happened, and forecast individual players
+worse than the common average did.
 
 ![Top MLS finishers by the model](reports/mls_top15.png)
 
@@ -347,7 +371,8 @@ PLAN.md          the plan the project was built to
   picking them, and a player who finishes badly may lose minutes before taking many shots. The
   players in the table are not a random sample, and the model treats every player's skill as drawn
   from the same distribution whatever their shot volume. In this data, players who take more shots
-  finish slightly better.
+  do finish better, but a prior centred on volume forecast worse in MLS (see the back-tests), partly
+  because volume is itself a result of finishing.
 - **Only two summaries of the freeze frame.** The model counts defenders inside the triangle between
   the ball and the posts, and measures how far the goalkeeper is off the line. It ignores the
   keeper's sideways position, defenders just outside the triangle, and how close anyone is to the

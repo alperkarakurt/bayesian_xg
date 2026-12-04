@@ -18,12 +18,18 @@ to 0.107.
 | Last season's record carries over (2025) | 5.75 | +27.624 | +10.837 to +50.989 |
 | Career record carries over (2013-2025) | 5.22 | +21.811 | +5.674 to +45.120 |
 | Model's shrunk finishing estimate | 2.33 | — | — |
+| Model with the shot-volume prior (M10) | 2.54 | +1.024 | -0.001 to +2.094 |
 
 Of a returning regular's career record above xG, a share of **-0.03** showed up in 2026
 (90% interval -0.11 to 0.07); of last season's record alone, -0.03
-(-0.11 to 0.06). The model's forecasts assumed 0.02. As a group, these
-regulars scored +0.9 goals per 100 shots more than an average 2026 finisher would have from the
-same chances; the model forecast +0.1.
+(-0.11 to 0.06). The model's forecasts assumed 0.02, and the model with the
+shot-volume prior -0.01. As a group, these regulars scored +0.9 goals per 100 shots more than
+an average 2026 finisher would have from the same chances; the model forecast +0.1, and the model
+with the shot-volume prior +1.9.
+
+**Shot-volume prior (M10):** in the 2013-2025 fit, finishing skill rises by γ = +0.131
+log-odds per SD of shots per season (90% interval +0.108 to
++0.155). The watch list below uses the common average.
 
 **Watch list for 2027** (fitted on 2013-2026; 142 players with at least 30 non-penalty shots
 in 2026; 0 of them have a 90% interval for θ above zero):
@@ -96,6 +102,7 @@ None of them has a 90% interval that rules out an average finisher.
 | Last season's record carries over (2025) | 3.06 | +7.385 | +3.533 to +12.895 |
 | Career record carries over (2013-2025) | 2.75 | +5.601 | +1.830 to +11.090 |
 | Model's shrunk finishing estimate | 1.41 | — | — |
+| Model with the shot-volume prior (M10) | 1.51 | +0.290 | +0.049 to +0.547 |
 
 The 2026 scoring level (α = -0.108) is set from that season's total goals, the same for every
 method, so the test compares only how well each method predicts which players finish above or below the league.
@@ -104,6 +111,7 @@ method, so the test compares only how well each method predicts which players fi
 
 | Fit | Player-seasons | Max R-hat | Min bulk ESS | Min tail ESS | Divergences | σ (90% interval) |
 |---|---|---|---|---|---|---|
+| 2013-2025, shot-volume prior | 7,031 | 1.0069 | 1198 | 2484 | 0 | 0.042 (0.004 to 0.084) |
 | 2013-2025 | 7,031 | 1.0043 | 928 | 935 | 0 | 0.068 (0.018 to 0.106) |
 | 2013-2026 | 7,765 | 1.0085 | 907 | 739 | 0 | 0.072 (0.025 to 0.107) |
 

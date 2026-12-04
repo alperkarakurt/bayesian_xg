@@ -5,26 +5,28 @@ order is "the past" and the second half is "the future". The Bayesian model is
 fitted to the first half only (coefficients, standardisation and finishing
 skill). Then each player's second-half goals above xG are predicted three ways:
 
-    average   every player finishes like an average finisher: 0
-    raw       the first-half record carries over, Sofascore-style:
-              first-half (goals - xG) per shot, times second-half shots
-    model     the model's shrunk finishing estimate, applied to the second-half shots
+    average       every player finishes like an average finisher: 0
+    raw           the first-half record carries over, Sofascore-style:
+                  first-half (goals - xG) per shot, times second-half shots
+    model         the model's shrunk finishing estimate, applied to the second-half shots
+    model_volume  the same with the M10 shot-volume prior: each player's skill is
+                  centred on first-half shot volume instead of one common average
 
 Second-half chances (the shots and their xG) are taken as known, so this tests
 the finishing forecast, not a forecast of how many chances a player will get.
 
-Writes data/posterior_first_half.nc, reports/backtest.md, reports/backtest.png
-and the BACKTEST block of README.md.
+Writes data/posterior_first_half.nc, data/posterior_first_half_volume.nc,
+reports/backtest.md, reports/backtest.png and the BACKTEST block of README.md.
 
 Usage:
-    python -m src.backtest            fit the first half (a few minutes) and evaluate
-    python -m src.backtest --no-fit   evaluate the saved first-half posterior
+    python -m src.backtest            fit the first half twice (both priors) and evaluate
+    python -m src.backtest --no-fit   evaluate the saved first-half posteriors, fitting only any not saved yet
 """
 
 import argparse
 
 # src.model first: it sets the JAX and PyTensor environment before they load.
-from src.model import build_model, diagnostics, posterior_path, sample
+from src.model import build_model, diagnostics, player_volume, posterior_path, sample
 
 import arviz as az
 import matplotlib.pyplot as plt
@@ -36,6 +38,8 @@ from src.design import design_matrix, fit_scaling
 from src.report import BLUE, INK, INK_2, GRID, AXIS, MIN_SHOTS, player_estimates, signed
 
 FIT_NAME = "first_half"
+VOLUME_FIT_NAME = "first_half_volume"
+GREEN = "#00b894"
 SEED = 42
 N_BOOT = 2000   # bootstrap resamples of players, for the intervals
 N_BINS = 5      # bins in the figure
@@ -45,6 +49,7 @@ METHODS = {
     "average": "Everyone finishes like an average finisher",
     "raw": "First-half record carries over (goals − xG per shot)",
     "model": "Model's shrunk finishing estimate",
+    "model_volume": "Model with the shot-volume prior (M10)",
 }
 
 
@@ -80,21 +85,28 @@ def first_half_inputs(shots):
 
 # ---------- fit ----------
 
-def fit_first_half(shots, X):
+def fit_first_half(shots, X, volume_prior=False):
+    """Fit the first half. With volume_prior, skill is centred on first-half shot volume: past shots only."""
     first = (shots["half"] == "first").to_numpy()
     player_idx, player_ids = pd.factorize(shots.loc[first, "player_id"], sort=True)
-    model = build_model(X[first], shots.loc[first, "is_goal"], player_idx, player_ids)
-    print(f"[first half] sampling: {first.sum()} shots, {len(player_ids)} players", flush=True)
+    volume = player_volume(np.bincount(player_idx)) if volume_prior else None
+    model = build_model(X[first], shots.loc[first, "is_goal"], player_idx, player_ids, volume)
+    name = VOLUME_FIT_NAME if volume_prior else FIT_NAME
+    print(f"[{name}] sampling: {first.sum()} shots, {len(player_ids)} players", flush=True)
     idata = sample(model)
     idata.posterior.attrs["n_shots"] = int(first.sum())
-    idata.to_netcdf(posterior_path(FIT_NAME))
+    idata.to_netcdf(posterior_path(name))
     return idata
 
 
 # ---------- predictions ----------
 
-def player_table(shots, X, idata):
-    """One row per player with shots in both halves: first-half record, and the three forecasts."""
+def player_table(shots, X, idata, idata_volume=None):
+    """One row per player with shots in both halves: first-half record, and the forecasts.
+
+    Everything is measured against the common-average fit's xG. The volume fit only
+    supplies its own finishing forecast, model_volume_per100_2.
+    """
     first = shots["half"] == "first"
     past = player_estimates(shots[first], X[first], idata, min_shots=1)
     future_rows = ~first & shots["player_id"].isin(past["player_id"])
@@ -105,6 +117,10 @@ def player_table(shots, X, idata):
         on="player_id", suffixes=("_1", "_2"))
     table = table.rename(columns={"expected_goals_avg_finisher_1": "xg_1", "expected_goals_avg_finisher_2": "xg_2",
                                   "raw_above_per100": "raw_per100_1", "above_per100_mean": "model_per100_2"})
+    if idata_volume is not None:
+        future_v = player_estimates(shots[future_rows], X[future_rows], idata_volume, min_shots=1)
+        table = table.merge(future_v[["player_id", "above_per100_mean"]].rename(
+            columns={"above_per100_mean": "model_volume_per100_2"}), on="player_id")
     return add_forecasts(table)
 
 
@@ -115,12 +131,14 @@ def add_forecasts(table):
     t["average"] = 0.0
     t["raw"] = t["raw_per100_1"] / 100 * t["shots_2"]
     t["model"] = t["model_per100_2"] / 100 * t["shots_2"]
+    if "model_volume_per100_2" in t:
+        t["model_volume"] = t["model_volume_per100_2"] / 100 * t["shots_2"]
     return t
 
 
 # ---------- scoring ----------
 
-def compare(t, methods=tuple(METHODS), n_boot=N_BOOT, seed=SEED):
+def compare(t, methods=("average", "raw", "model"), n_boot=N_BOOT, seed=SEED):
     """Mean squared error of each method's second-half forecast, in goals².
 
     The interval is for (method's MSE − model's MSE), from resampling players:
@@ -156,6 +174,12 @@ def carry_over_interval(t, n_boot=N_BOOT, seed=SEED):
             carry_over(t, "raw_per100_1", "model_per100_2"))
 
 
+def group_level(t, shots="shots_2"):
+    """Pooled over the players: goals above an average finisher per 100 forecast-period shots, actual and forecast."""
+    cols = [c for c in ["actual", "model", "model_volume"] if c in t]
+    return {c: pooled_per100(t, c, shots) for c in cols}
+
+
 # ---------- figure ----------
 
 def pooled_per100(df, column, shots="shots_2"):
@@ -176,10 +200,13 @@ def forecast_bins(t, x="raw_per100_1", past_shots="shots_1", raw="raw", future_s
     for _, b in t.groupby("bin"):
         boots = [pooled_per100(b.iloc[rng.integers(0, len(b), len(b))], "actual", future_shots)
                  for _ in range(n_boot)]
-        rows.append({"x": (b[x] * b[past_shots]).sum() / b[past_shots].sum(),  # pooled past record
-                     "raw": pooled_per100(b, raw, future_shots), "model": pooled_per100(b, "model", future_shots),
-                     "actual": pooled_per100(b, "actual", future_shots),
-                     "low": np.quantile(boots, 0.05), "high": np.quantile(boots, 0.95)})
+        row = {"x": (b[x] * b[past_shots]).sum() / b[past_shots].sum(),  # pooled past record
+               "raw": pooled_per100(b, raw, future_shots), "model": pooled_per100(b, "model", future_shots),
+               "actual": pooled_per100(b, "actual", future_shots),
+               "low": np.quantile(boots, 0.05), "high": np.quantile(boots, 0.95)}
+        if "model_volume" in b:
+            row["model_volume"] = pooled_per100(b, "model_volume", future_shots)
+        rows.append(row)
     return pd.DataFrame(rows)
 
 
@@ -190,10 +217,16 @@ def draw_forecast_bins(ax, bins, raw_label, raw_end_label="raw record"):
             label=raw_label)
     ax.plot(bins["x"], bins["model"], color=BLUE, lw=2, marker="o", ms=7, mec="white", mew=1.5, zorder=4,
             label="Forecast: model's shrunk estimate")
+    if "model_volume" in bins:
+        ax.plot(bins["x"], bins["model_volume"], color=GREEN, lw=2, ls="--", marker="^", ms=7, mec="white", mew=1.5,
+                zorder=4, label="Forecast: model with the shot-volume prior")
     ax.errorbar(bins["x"], bins["actual"], yerr=[bins["actual"] - bins["low"], bins["high"] - bins["actual"]],
                 fmt="D", color=INK, ms=6, mec="white", mew=1.2, elinewidth=1.2, capsize=3, zorder=5,
                 label="What happened (90% range)")
-    for label, col, dy in [(raw_end_label, "raw", 10), ("model", "model", -12)]:
+    ends = [(raw_end_label, "raw", 10), ("model", "model", -12)]
+    if "model_volume" in bins:
+        ends.append(("volume prior", "model_volume", 10))
+    for label, col, dy in ends:
         last = bins.iloc[-1]
         ax.annotate(label, (last["x"], last[col]), xytext=(8, dy), textcoords="offset points",
                     va="center", fontsize=9, color=INK)
@@ -244,23 +277,33 @@ def demo_markdown(t, n=10):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--no-fit", action="store_true", help="use the saved first-half posterior")
+    parser.add_argument("--no-fit", action="store_true", help="use the saved first-half posteriors; fit only missing ones")
     args = parser.parse_args()
 
     con = connect(read_only=True)
     shots = load_shots(con)
     con.close()
     X = first_half_inputs(shots)
-    idata = az.from_netcdf(posterior_path(FIT_NAME)) if args.no_fit else fit_first_half(shots, X)
-    d = diagnostics(idata)
-    sigma = idata.posterior["sigma"].values.ravel()
-    print(f"[first half] max R-hat {d['max_rhat']:.4f}, min ESS bulk {d['min_ess_bulk']:.0f} / tail "
-          f"{d['min_ess_tail']:.0f}, divergences {d['divergences']}", flush=True)
+    def get(name, volume_prior):
+        if args.no_fit and posterior_path(name).exists():
+            return az.from_netcdf(posterior_path(name))
+        return fit_first_half(shots, X, volume_prior)
 
-    table = player_table(shots, X, idata)
+    idata, idata_v = get(FIT_NAME, False), get(VOLUME_FIT_NAME, True)
+    d, d_v = diagnostics(idata), diagnostics(idata_v)
+    for name, dd in [(FIT_NAME, d), (VOLUME_FIT_NAME, d_v)]:
+        print(f"[{name}] max R-hat {dd['max_rhat']:.4f}, min ESS bulk {dd['min_ess_bulk']:.0f} / tail "
+              f"{dd['min_ess_tail']:.0f}, divergences {dd['divergences']}", flush=True)
+    sigma = idata.posterior["sigma"].values.ravel()
+    gamma = idata_v.posterior["gamma"].values.ravel()
+
+    table = player_table(shots, X, idata, idata_v)
     established = table[table["shots_1"] >= MIN_SHOTS]
-    scores_all, scores_est = compare(table), compare(established)
+    methods = tuple(METHODS)
+    scores_all, scores_est = compare(table, methods), compare(established, methods)
     slope, slope_low, slope_high, model_slope = carry_over_interval(established)
+    volume_slope = carry_over(established, "raw_per100_1", "model_volume_per100_2")
+    group = group_level(established)
     REPORTS_DIR.mkdir(exist_ok=True)
     plot_backtest(established, REPORTS_DIR / "backtest.png")
 
@@ -275,7 +318,14 @@ def main():
 
 Players with at least {MIN_SHOTS} first-half shots. **Carry-over:** of a player's first-half over-performance
 (goals − xG per shot), a share of **{slope:.2f}** showed up in the second half (90% interval {slope_low:.2f} to
-{slope_high:.2f}). The raw record assumes 1; the model's forecasts assumed {model_slope:.2f}."""
+{slope_high:.2f}). The raw record assumes 1; the model's forecasts assumed {model_slope:.2f}, and the model with the
+shot-volume prior {volume_slope:.2f}. As a group, these players scored {signed(group['actual'])} goals per 100
+second-half shots above an average finisher; the model forecast {signed(group['model'])}, and the model with the
+shot-volume prior {signed(group['model_volume'])}.
+
+**Shot-volume prior (M10):** finishing skill rises by γ = {gamma.mean():+.3f} log-odds per SD of first-half shot
+volume (90% interval {np.quantile(gamma, 0.05):+.3f} to {np.quantile(gamma, 0.95):+.3f}). Fit: max R-hat
+{d_v['max_rhat']:.4f}, {d_v['divergences']} divergences."""
 
     text = f"""# Back-test: does the finishing estimate predict the future?
 
@@ -302,7 +352,8 @@ means the data can't tell the two apart.
     write_readme_block("BACKTEST", headline)
     print(scores_all.round(4).to_string(index=False))
     print(scores_est.round(4).to_string(index=False))
-    print(f"carry-over {slope:.3f} [{slope_low:.3f}, {slope_high:.3f}], model assumed {model_slope:.3f}")
+    print(f"carry-over {slope:.3f} [{slope_low:.3f}, {slope_high:.3f}], model assumed {model_slope:.3f}, "
+          f"volume model {volume_slope:.3f}; group per 100: {group}; gamma {gamma.mean():+.3f}")
     print("wrote reports/backtest.md, reports/backtest.png and the BACKTEST block of README.md")
 
 

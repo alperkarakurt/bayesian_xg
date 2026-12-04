@@ -16,6 +16,11 @@ The model is the M4 model rebuilt for season totals instead of single shots:
 ASA does not publish single shots, so each player-season enters as one average
 chance (ASA xG / shots). That is an approximation (see NOTES, M9).
 
+M10's shot-volume prior centres each player's skill on volume, the log of the
+player's average shots per season in the fitted seasons (standardised):
+theta = gamma * volume + sigma * z, with gamma ~ Normal(0, 0.5). The back-test
+fits both versions; VOLUME_PRIOR in src/model.py picks the watch list's.
+
 Steps, with TEST_SEASON = 2026 (every year below follows from it):
     1. back-test: fit 2013-2025, forecast each returning player's 2026 goals above
        xG four ways (everyone average, last season's record, career record, model)
@@ -28,7 +33,7 @@ and SUMMARY (top of the README) blocks of README.md.
 
 Usage:
     python -m src.mls              download on the first run, then fit, back-test and rank
-    python -m src.mls --no-fit     reuse the saved posteriors (rebuild the reports only)
+    python -m src.mls --no-fit     reuse the saved posteriors, fitting only any not saved yet
     python -m src.mls --refresh    download the ASA data again, e.g. after MLS Cup
 """
 
@@ -37,7 +42,7 @@ import json
 import os
 
 # src.model first: it sets the JAX and PyTensor environment before they load.
-from src.model import diagnostics, posterior_path, sample
+from src.model import VOLUME_PRIOR, diagnostics, posterior_path, sample
 
 import arviz as az
 import matplotlib.pyplot as plt
@@ -70,6 +75,7 @@ METHODS = {
     "raw_last": f"Last season's record carries over ({TEST_SEASON - 1})",
     "raw_career": f"Career record carries over (2013-{TEST_SEASON - 1})",
     "model": "Model's shrunk finishing estimate",
+    "model_volume": "Model with the shot-volume prior (M10)",
 }
 
 
@@ -139,7 +145,14 @@ def chance_logit(seasons):
     return np.log(p / (1 - p))
 
 
-def build_season_model(seasons):
+def season_volume(seasons, player_ids):
+    """Shot volume per player: log of average shots per season in these seasons, standardised across players."""
+    per_season = seasons.groupby("player_id")["shots"].mean().reindex(player_ids).to_numpy()
+    v = np.log(per_season)
+    return (v - v.mean()) / v.std()
+
+
+def build_season_model(seasons, volume_prior=False):
     season_idx, season_ids = pd.factorize(seasons["season"], sort=True)
     player_idx, player_ids = pd.factorize(seasons["player_id"], sort=True)
     coords = {"season": [int(s) for s in season_ids], "player": list(player_ids)}
@@ -147,14 +160,21 @@ def build_season_model(seasons):
         alpha = pm.Normal("alpha", mu=0.0, sigma=0.5, dims="season")
         sigma = pm.HalfNormal("sigma", sigma=0.5)
         z = pm.Normal("z", mu=0.0, sigma=1.0, dims="player")  # non-centred, as in M4
-        # theta = sigma * z is not stored (it would double the posterior file); theta_draws() rebuilds it.
-        eta = chance_logit(seasons) + alpha[season_idx] + sigma * z[player_idx]
+        # theta = sigma * z (+ gamma * volume) is not stored (it would double the posterior
+        # file); theta_draws() rebuilds it.
+        skill = sigma * z
+        if volume_prior:
+            # Stored with the posterior (constant_data), so theta_draws() can rebuild theta.
+            v = pm.Data("volume", season_volume(seasons, player_ids), dims="player")
+            gamma = pm.Normal("gamma", mu=0.0, sigma=0.5)
+            skill = gamma * v + skill
+        eta = chance_logit(seasons) + alpha[season_idx] + skill[player_idx]
         pm.Binomial("goals", n=seasons["shots"].to_numpy(), logit_p=eta, observed=seasons["goals"].to_numpy())
     return model
 
 
-def fit(seasons, name):
-    model = build_season_model(seasons)
+def fit(seasons, name, volume_prior=False):
+    model = build_season_model(seasons, volume_prior)
     print(f"[{name}] sampling: {len(seasons)} player-seasons, {seasons['player_id'].nunique()} players, "
           f"seasons {seasons['season'].min()}-{seasons['season'].max()}", flush=True)
     idata = sample(model, draws=MLS_DRAWS, tune=MLS_TUNE)
@@ -168,9 +188,13 @@ def alpha_means(idata):
 
 
 def theta_draws(idata, player_ids):
-    """Finishing skill theta = sigma * z for the given players, one column per posterior draw."""
+    """Finishing skill theta = sigma * z (+ gamma * volume) for the given players, one column per posterior draw."""
     post = idata.posterior.stack(sample=("chain", "draw"))
-    return post["sigma"].values * post["z"].sel(player=list(player_ids)).values  # (players, draws)
+    theta = post["sigma"].values * post["z"].sel(player=list(player_ids)).values  # (players, draws)
+    if "gamma" in post:
+        volume = idata.constant_data["volume"].sel(player=list(player_ids)).values
+        theta = theta + volume[:, None] * post["gamma"].values
+    return theta
 
 
 def expected_goals(seasons, alpha_by_season):
@@ -427,7 +451,7 @@ def summary_markdown(scores_reg, n_regulars, carry_career, carry_last, ranked, c
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--no-fit", action="store_true", help="reuse the saved posteriors")
+    parser.add_argument("--no-fit", action="store_true", help="reuse the saved posteriors; fit only missing ones")
     parser.add_argument("--refresh", action="store_true", help="download the ASA data again")
     args = parser.parse_args()
 
@@ -435,17 +459,27 @@ def main():
     seasons = player_seasons(xg, players, teams)
     save_table(seasons)
     past = seasons[seasons["season"] < TEST_SEASON]
-    load = lambda name: az.from_netcdf(posterior_path(name))  # noqa: E731
-    name_bt, name_all = f"mls_to{TEST_SEASON - 1}", f"mls_to{TEST_SEASON}"
-    idata_bt = load(name_bt) if args.no_fit else fit(past, name_bt)
-    idata_all = load(name_all) if args.no_fit else fit(seasons, name_all)
-    d_bt, d_all = diagnostics(idata_bt, SAMPLED), diagnostics(idata_all, SAMPLED)
-    for name, d in [(name_bt, d_bt), (name_all, d_all)]:
+    def get(data, name, volume_prior):
+        if args.no_fit and posterior_path(name).exists():
+            return az.from_netcdf(posterior_path(name))
+        return fit(data, name, volume_prior)
+
+    # The back-test fits both priors; the watch list uses the one VOLUME_PRIOR picks.
+    name_bt, name_bt_v = f"mls_to{TEST_SEASON - 1}", f"mls_to{TEST_SEASON - 1}_volume"
+    name_all = f"mls_to{TEST_SEASON}" + ("_volume" if VOLUME_PRIOR else "")
+    idata_bt, idata_bt_v = get(past, name_bt, False), get(past, name_bt_v, True)
+    idata_all = get(seasons, name_all, VOLUME_PRIOR)
+    d_bt, d_bt_v, d_all = (diagnostics(i, SAMPLED) for i in (idata_bt, idata_bt_v, idata_all))
+    for name, d in [(name_bt, d_bt), (name_bt_v, d_bt_v), (name_all, d_all)]:
         print(f"[{name}] max R-hat {d['max_rhat']:.4f}, min ESS bulk {d['min_ess_bulk']:.0f} / tail "
               f"{d['min_ess_tail']:.0f}, divergences {d['divergences']}", flush=True)
 
-    # Back-test
+    # Back-test. Records and outcomes come from the common-average fit; the volume
+    # fit supplies only its own forecast.
     t, alpha_test = backtest_table(seasons, idata_bt)
+    t_v, _ = backtest_table(seasons, idata_bt_v)
+    t = t.merge(t_v[["player_id", "model"]].rename(columns={"model": "model_volume"}), on="player_id")
+    t["model_volume_per100"] = 100 * t["model_volume"] / t["shots"]
     regulars = t[t["shots"] >= MIN_SHOTS]
     scores_all, scores_reg = compare(t, methods=tuple(METHODS)), compare(regulars, methods=tuple(METHODS))
     carry_career = slope_interval(regulars, "raw_career_per100", "actual_per100")
@@ -453,6 +487,9 @@ def main():
     model_carry = carry_over(regulars, "raw_career_per100", "model_per100", weight="shots")
     group_actual = 100 * regulars["actual"].sum() / regulars["shots"].sum()
     group_model = 100 * regulars["model"].sum() / regulars["shots"].sum()
+    volume_carry = carry_over(regulars, "raw_career_per100", "model_volume_per100", weight="shots")
+    group_volume = 100 * regulars["model_volume"].sum() / regulars["shots"].sum()
+    gamma_bt = idata_bt_v.posterior["gamma"].values.ravel()
     REPORTS_DIR.mkdir(exist_ok=True)
     plot_backtest(regulars, REPORTS_DIR / "mls_backtest.png")
 
@@ -466,7 +503,7 @@ def main():
     club = club_players(ranked)
 
     # Summary numbers, all computed here
-    sig_bt, sig_all = (i.posterior["sigma"].values.ravel() for i in (idata_bt, idata_all))
+    sig_bt, sig_bt_v, sig_all = (i.posterior["sigma"].values.ravel() for i in (idata_bt, idata_bt_v, idata_all))
     by_season = seasons.groupby("season")[["shots", "goals", "xgoals"]].sum()
     alpha_all = alpha_means(idata_all)
     season_rows = "\n".join(f"| {s} | {int(r.shots):,} | {int(r.goals):,} | {r.xgoals:.1f} | {r.goals / r.xgoals:.3f} "
@@ -487,9 +524,14 @@ to {np.quantile(sig_all, 0.95):.3f}.
 
 Of a returning regular's career record above xG, a share of **{carry_career[0]:.2f}** showed up in {TEST_SEASON}
 (90% interval {carry_career[1]:.2f} to {carry_career[2]:.2f}); of last season's record alone, {carry_last[0]:.2f}
-({carry_last[1]:.2f} to {carry_last[2]:.2f}). The model's forecasts assumed {model_carry:.2f}. As a group, these
-regulars scored {group_actual:+.1f} goals per 100 shots more than an average {TEST_SEASON} finisher would have from the
-same chances; the model forecast {group_model:+.1f}.
+({carry_last[1]:.2f} to {carry_last[2]:.2f}). The model's forecasts assumed {model_carry:.2f}, and the model with the
+shot-volume prior {volume_carry:.2f}. As a group, these regulars scored {group_actual:+.1f} goals per 100 shots more than
+an average {TEST_SEASON} finisher would have from the same chances; the model forecast {group_model:+.1f}, and the model
+with the shot-volume prior {group_volume:+.1f}.
+
+**Shot-volume prior (M10):** in the 2013-{TEST_SEASON - 1} fit, finishing skill rises by γ = {gamma_bt.mean():+.3f}
+log-odds per SD of shots per season (90% interval {np.quantile(gamma_bt, 0.05):+.3f} to
+{np.quantile(gamma_bt, 0.95):+.3f}). The watch list below uses the {"shot-volume prior" if VOLUME_PRIOR else "common average"}.
 
 **Watch list for {TEST_SEASON + 1}** (fitted on 2013-{TEST_SEASON}; {len(ranked)} players with at least {MIN_SHOTS} non-penalty shots
 in {TEST_SEASON}; {excludes_zero} of them have a 90% interval for θ above zero):
@@ -537,6 +579,7 @@ method, so the test compares only how well each method predicts which players fi
 
 | Fit | Player-seasons | Max R-hat | Min bulk ESS | Min tail ESS | Divergences | σ (90% interval) |
 |---|---|---|---|---|---|---|
+| 2013-{TEST_SEASON - 1}, shot-volume prior | {len(past):,} | {d_bt_v['max_rhat']:.4f} | {d_bt_v['min_ess_bulk']:.0f} | {d_bt_v['min_ess_tail']:.0f} | {d_bt_v['divergences']} | {sig_bt_v.mean():.3f} ({np.quantile(sig_bt_v, 0.05):.3f} to {np.quantile(sig_bt_v, 0.95):.3f}) |
 | 2013-{TEST_SEASON - 1} | {len(past):,} | {d_bt['max_rhat']:.4f} | {d_bt['min_ess_bulk']:.0f} | {d_bt['min_ess_tail']:.0f} | {d_bt['divergences']} | {sig_bt.mean():.3f} ({np.quantile(sig_bt, 0.05):.3f} to {np.quantile(sig_bt, 0.95):.3f}) |
 | 2013-{TEST_SEASON} | {len(seasons):,} | {d_all['max_rhat']:.4f} | {d_all['min_ess_bulk']:.0f} | {d_all['min_ess_tail']:.0f} | {d_all['divergences']} | {sig_all.mean():.3f} ({np.quantile(sig_all, 0.05):.3f} to {np.quantile(sig_all, 0.95):.3f}) |
 

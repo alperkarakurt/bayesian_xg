@@ -76,7 +76,7 @@ this order the first time:
 | `python -m src.model` | `features`, `split` | `data/posterior_train.nc`, `data/posterior_full.nc`, Bayesian test predictions, `reports/diagnostics.md` |
 | `python -m src.evaluate` | `test_predictions`, `features`, `split`, `matches`, `shots` | `reports/metrics.md`, `reports/calibration.png` |
 | `python -m src.report` | `data/posterior_full.nc`, `features` | `reports/finishing_skill.csv`, `reports/shrinkage.png`, `reports/players/` |
-| `python -m src.backtest` | `features`, `matches` | `data/posterior_first_half.nc`, `reports/backtest.md`, `reports/backtest.png` |
+| `python -m src.backtest` | `features`, `matches` | `data/posterior_first_half.nc` and `_volume.nc` (both priors), `reports/backtest.md`, `reports/backtest.png` |
 | `python -m src.mls` | American Soccer Analysis API (downloads) | `data/raw/asa/`, table `mls_player_seasons`, `data/posterior_mls_*.nc`, `reports/mls*` |
 
 The tables live in one DuckDB file, `data/xg.duckdb`. From `src.model` on, each step also rewrites its block of
@@ -92,8 +92,8 @@ options, so `--help` would simply run them.
 - `src.baseline --feature-cv` prints the cross-validation on the training matches that chose the M7 features
   (freeze frame, pass height, distance terms), without fitting or storing anything.
 - `src.model --fit train` or `--fit full` runs one of the two fits instead of both.
-- `src.backtest --no-fit` and `src.mls --no-fit` rebuild their reports from the saved posteriors, without
-  sampling again.
+- `src.backtest --no-fit` and `src.mls --no-fit` rebuild their reports from the saved posteriors, sampling
+  only a fit that has not been saved yet.
 - `src.mls --refresh` downloads the MLS data again, for example after more games have been played.
 
 The three steps that sample with MCMC (`model`, `backtest`, `mls`) take far longer than the rest. `evaluate`
@@ -196,6 +196,9 @@ theta = theta_draws(az.from_netcdf("data/posterior_mls_to2026.nc"), [player_id])
   every season before it and forecasts it, and the watch list ranks its players for the season after. Then
   update the README's link to the ranking CSV, whose name includes the season. If the season is still being
   played, the ranking uses only the games played so far; the report states how many.
+- **The shot-volume prior (M10).** `VOLUME_PRIOR` in `src/model.py` switches the main fits and the MLS watch
+  list from one common average to skill centred on shot volume. It is off, because it forecast worse in the
+  MLS back-test (NOTES, M10). The back-tests fit both versions whatever it says.
 - **Sampler settings.** `CHAINS`, `TUNE`, `DRAWS` and `TARGET_ACCEPT` in `src/model.py`; the MLS fits use
   `MLS_TUNE` and `MLS_DRAWS` in `src/mls.py`. If a fit reports R-hat above 1.01 or a low effective sample size,
   raise the draws. If it reports divergences, raise `TARGET_ACCEPT` toward 0.99. The chains run in parallel on

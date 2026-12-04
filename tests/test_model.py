@@ -9,7 +9,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from src.model import build_model, sample, xg_numpy
+from src.model import build_model, player_volume, sample, xg_numpy
 
 
 def test_xg_numpy_by_hand():
@@ -72,3 +72,35 @@ def test_recovers_known_parameters():
     # the posterior means should still track the true values.
     theta_mean = post["theta"].mean(("chain", "draw")).values
     assert np.corrcoef(theta_mean, true_theta)[0, 1] > 0.4
+
+
+def test_player_volume_is_standardised_log_shots():
+    # log(10), log(100), log(1000) are evenly spaced, so they standardise to -1.2247, 0, +1.2247
+    # (the population SD of -1, 0, 1 is sqrt(2/3)).
+    v = player_volume([10, 100, 1000])
+    np.testing.assert_allclose(v, [-math.sqrt(1.5), 0.0, math.sqrt(1.5)], atol=1e-12)
+
+
+def test_volume_prior_recovers_known_gamma():
+    """Skill rises with volume by a known gamma; the fit should find it.
+
+    gamma is checked against the slope of the simulated skills on volume, the value
+    these 200 players actually carry (as the MLS test does for sigma).
+    """
+    rng = np.random.default_rng(5)
+    n_players, true_gamma, true_sigma, true_intercept = 200, 0.3, 0.2, -2.3
+    shots_each = rng.integers(10, 70, size=n_players)
+    volume = player_volume(shots_each)
+    true_theta = true_gamma * volume + true_sigma * rng.normal(size=n_players)
+    player_idx = np.repeat(np.arange(n_players), shots_each)
+    X = pd.DataFrame({"distance": rng.normal(size=len(player_idx))})
+    eta = true_intercept - 0.9 * X["distance"].to_numpy() + true_theta[player_idx]
+    y = rng.binomial(1, 1 / (1 + np.exp(-eta)))
+
+    idata = sample(build_model(X, y, player_idx, np.arange(n_players), volume), draws=500, tune=500, chains=4, seed=3)
+    gamma = idata.posterior["gamma"].values.ravel()
+    realised = np.polyfit(volume, true_theta, 1)[0]
+    low, high = np.quantile(gamma, [0.005, 0.995])
+    assert int(idata.sample_stats["diverging"].sum()) == 0
+    assert low <= realised <= high
+    assert low > 0  # the data are strong enough to show skill rises with volume

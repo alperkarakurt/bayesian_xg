@@ -2,12 +2,34 @@
 
 import math
 
+import arviz as az
 import numpy as np
 import pandas as pd
 import pytest
 
 from src.mls import (above_average, build_season_model, calibrate, chance_logit, club_players, player_seasons,
-                     sample, theta_draws)
+                     sample, season_volume, theta_draws)
+
+
+def test_season_volume_uses_average_shots_per_season():
+    # p1 averages (10 + 30) / 2 = 20 shots a season, p2 200, p3 2: logs evenly spaced, so -1.2247, 0, +1.2247.
+    seasons = pd.DataFrame({"player_id": ["p1", "p1", "p2", "p3"], "shots": [10, 30, 200, 2]})
+    v = season_volume(seasons, ["p3", "p1", "p2"])
+    np.testing.assert_allclose(v, [-math.sqrt(1.5), 0.0, math.sqrt(1.5)], atol=1e-12)
+
+
+def test_theta_draws_adds_the_volume_term_when_the_fit_has_one():
+    # Two draws, two players: theta = sigma * z + gamma * volume, by hand.
+    import xarray as xr
+    post = xr.Dataset({
+        "sigma": (("chain", "draw"), [[0.1, 0.2]]),
+        "gamma": (("chain", "draw"), [[0.5, 1.0]]),
+        "z": (("chain", "draw", "player"), [[[1.0, -1.0], [2.0, 0.0]]]),
+    }, coords={"chain": [0], "draw": [0, 1], "player": ["a", "b"]})
+    const = xr.Dataset({"volume": (("player",), [2.0, -1.0])}, coords={"player": ["a", "b"]})
+    idata = az.InferenceData(posterior=post, constant_data=const)
+    np.testing.assert_allclose(theta_draws(idata, ["a", "b"]),
+                               [[0.1 + 1.0, 0.4 + 2.0], [-0.1 - 0.5, 0.0 - 1.0]])
 
 
 def test_club_players_include_mid_season_movers_and_flag_players_new_to_mls():

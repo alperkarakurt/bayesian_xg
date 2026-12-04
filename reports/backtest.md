@@ -12,10 +12,18 @@ Fitted on the first half of 2015/16 only (758 matches,
 | Everyone finishes like an average finisher | 2.23 | +0.125 | -0.099 to +0.374 |
 | First-half record carries over (goals − xG per shot) | 2.51 | +1.443 | +0.271 to +2.669 |
 | Model's shrunk finishing estimate | 2.20 | — | — |
+| Model with the shot-volume prior (M10) | 2.11 | -0.362 | -1.252 to +0.368 |
 
 Players with at least 30 first-half shots. **Carry-over:** of a player's first-half over-performance
 (goals − xG per shot), a share of **0.20** showed up in the second half (90% interval -0.02 to
-0.39). The raw record assumes 1; the model's forecasts assumed 0.09.
+0.39). The raw record assumes 1; the model's forecasts assumed 0.09, and the model with the
+shot-volume prior 0.09. As a group, these players scored +0.7 goals per 100
+second-half shots above an average finisher; the model forecast +0.2, and the model with the
+shot-volume prior +1.7.
+
+**Shot-volume prior (M10):** finishing skill rises by γ = +0.117 log-odds per SD of first-half shot
+volume (90% interval +0.055 to +0.181). Fit: max R-hat
+1.0047, 0 divergences.
 
 ## Every player with shots in both halves
 
@@ -24,6 +32,7 @@ Players with at least 30 first-half shots. **Carry-over:** of a player's first-h
 | Everyone finishes like an average finisher | 1.07 | +0.012 | -0.009 to +0.035 |
 | First-half record carries over (goals − xG per shot) | 1.58 | +1.363 | +1.126 to +1.601 |
 | Model's shrunk finishing estimate | 1.07 | — | — |
+| Model with the shot-volume prior (M10) | 1.05 | -0.048 | -0.133 to +0.031 |
 
 ## The ten best first-half records, and what happened next
 
