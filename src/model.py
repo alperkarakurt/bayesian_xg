@@ -27,8 +27,9 @@ import warnings
 
 # Run the 4 chains in parallel: JAX sees one CPU device unless told to split it.
 os.environ.setdefault("XLA_FLAGS", "--xla_force_host_platform_device_count=4")
-# There is no C compiler on this machine. Telling PyTensor so up front silences
-# its warning; NumPyro compiles the model through JAX instead.
+# There is no C compiler on this machine, so tell PyTensor not to look for one.
+# It still prints a one-line "g++ not available" warning on import; that is
+# harmless, because NumPyro compiles the model through JAX instead.
 os.environ.setdefault("PYTENSOR_FLAGS", "cxx=")
 warnings.filterwarnings("ignore", category=FutureWarning, module="arviz")
 
