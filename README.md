@@ -132,6 +132,43 @@ expectation as skill. The vertical axis is the model's estimate. If the model be
 record, the dots would lie on the diagonal. Instead the cloud is nearly flat: partial pooling pulls
 every record toward average, and records built on few shots are pulled hardest.
 
+### Does the finishing estimate predict the future?
+
+The finishing estimate is a forecast: it says how much of a player's record above xG should last. The
+back-test checks that claim. The season is split in time, with the first half of each league's matches
+as the past and the second half as the future. The model is fitted to the past only, and each player's
+goals above xG in the future are forecast three ways: every player as an average finisher, the raw
+record carried over (the Sofascore reading), and the model's shrunk estimate. Each player's future
+shots are taken as known, so this tests the finishing forecast, not a forecast of how many chances a
+player will get.
+
+<!-- BACKTEST:START -->
+Fitted on the first half of 2015/16 only (758 matches,
+18,817 shots) and tested on the second half (759 matches,
+18,671 shots). First-half fit: max R-hat 1.0095, 0 divergences;
+σ 0.154 (90% interval 0.025 to 0.277).
+
+| Forecast of second-half goals above xG (132 players) | RMSE (goals) | MSE minus model's | 90% interval |
+|---|---|---|---|
+| Everyone finishes like an average finisher | 2.34 | +0.215 | -0.031 to +0.504 |
+| First-half record carries over (goals − xG per shot) | 2.53 | +1.151 | -0.123 to +2.326 |
+| Model's shrunk finishing estimate | 2.29 | — | — |
+
+Players with at least 30 first-half shots. **Carry-over:** of a player's first-half over-performance
+(goals − xG per shot), a share of **0.22** showed up in the second half (90% interval 0.01 to
+0.42). The raw record assumes 1; the model's forecasts assumed 0.10.
+<!-- BACKTEST:END -->
+
+![First-half records against second-half results](reports/backtest.png)
+
+The raw record is the clear loser: carrying a hot or cold first half forward over-forecasts both ends,
+and much less of a first-half streak lasts than it assumes. The model's forecasts are the best of the
+three, but over one season their edge over treating everyone as an average finisher is within the
+noise, and slightly more of a streak carried over than the model expected.
+
+Full results, including every player with shots in both halves and the best first-half records, are in
+[reports/backtest.md](reports/backtest.md).
+
 ### Scout reports
 
 [`reports/players/index.html`](reports/players/index.html) links one page for each of the best and
@@ -154,6 +191,7 @@ python -m src.baseline               # logistic regression, test-set predictions
 python -m src.model                  # both Bayesian fits, diagnostics
 python -m src.evaluate               # metrics, calibration plot, DATA and METRICS blocks above
 python -m src.report                 # finishing estimates, shrinkage plot, scout pages, FINISHERS block
+python -m src.backtest               # half-season back-test of the finishing estimates, BACKTEST block
 python -m pytest                     # tests
 ```
 
@@ -174,6 +212,7 @@ src/
   model.py       Bayesian model, sampling, posterior xG, diagnostics
   evaluate.py    log loss, Brier score, calibration, metrics report
   report.py      finishing estimates, shrinkage plot, scout pages
+  backtest.py    fit on the first half of the season, forecast finishing in the second
 tests/           one test file per module
 notebooks/eda.ipynb   goal rates by distance, angle, body part and assist type; shot heatmap
 reports/         every generated table, figure and page

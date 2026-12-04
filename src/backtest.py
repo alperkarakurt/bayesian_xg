@@ -1,0 +1,294 @@
+"""Back-test: do the finishing estimates predict the future better than the raw record?
+
+2015/16 is split in time. In each league, the first half of the matches in date
+order is "the past" and the second half is "the future". The Bayesian model is
+fitted to the first half only (coefficients, standardisation and finishing
+skill). Then each player's second-half goals above xG are predicted three ways:
+
+    average   every player finishes like an average finisher: 0
+    raw       the first-half record carries over, Sofascore-style:
+              first-half (goals - xG) per shot, times second-half shots
+    model     the model's shrunk finishing estimate, applied to the second-half shots
+
+Second-half chances (the shots and their xG) are taken as known, so this tests
+the finishing forecast, not a forecast of how many chances a player will get.
+
+Writes data/posterior_first_half.nc, reports/backtest.md, reports/backtest.png
+and the BACKTEST block of README.md.
+
+Usage:
+    python -m src.backtest            fit the first half (a few minutes) and evaluate
+    python -m src.backtest --no-fit   evaluate the saved first-half posterior
+"""
+
+import argparse
+
+# src.model first: it sets the JAX and PyTensor environment before they load.
+from src.model import build_model, diagnostics, posterior_path, sample
+
+import arviz as az
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+
+from src.common import REPORTS_DIR, connect, write_readme_block
+from src.design import design_matrix, fit_scaling
+from src.report import BLUE, INK, INK_2, GRID, AXIS, MIN_SHOTS, player_estimates, signed
+
+FIT_NAME = "first_half"
+SEED = 42
+N_BOOT = 2000   # bootstrap resamples of players, for the intervals
+N_BINS = 5      # bins in the figure
+ORANGE = "#f47230"
+
+METHODS = {
+    "average": "Everyone finishes like an average finisher",
+    "raw": "First-half record carries over (goals − xG per shot)",
+    "model": "Model's shrunk finishing estimate",
+}
+
+
+# ---------- data ----------
+
+def season_halves(con):
+    """'first' or 'second' for every match: the first half of each league's matches in date order."""
+    return con.sql("""
+        SELECT match_id,
+               CASE WHEN row_number() OVER (PARTITION BY league ORDER BY match_date, match_id)
+                         <= count(*) OVER (PARTITION BY league) / 2
+                    THEN 'first' ELSE 'second' END AS half
+        FROM matches
+    """).df()
+
+
+def load_shots(con):
+    """The features table with each shot's half of the season."""
+    con.register("halves_df", season_halves(con))
+    shots = con.sql("""
+        SELECT f.*, h.half FROM features f JOIN halves_df h USING (match_id)
+        ORDER BY f.match_id, f.shot_id
+    """).df()
+    con.unregister("halves_df")
+    return shots
+
+
+def first_half_inputs(shots):
+    """Design matrix standardised with first-half shots only, so nothing from the future leaks in."""
+    first = shots["half"] == "first"
+    return design_matrix(shots, fit_scaling(shots[first]))
+
+
+# ---------- fit ----------
+
+def fit_first_half(shots, X):
+    first = (shots["half"] == "first").to_numpy()
+    player_idx, player_ids = pd.factorize(shots.loc[first, "player_id"], sort=True)
+    model = build_model(X[first], shots.loc[first, "is_goal"], player_idx, player_ids)
+    print(f"[first half] sampling: {first.sum()} shots, {len(player_ids)} players", flush=True)
+    idata = sample(model)
+    idata.posterior.attrs["n_shots"] = int(first.sum())
+    idata.to_netcdf(posterior_path(FIT_NAME))
+    return idata
+
+
+# ---------- predictions ----------
+
+def player_table(shots, X, idata):
+    """One row per player with shots in both halves: first-half record, and the three forecasts."""
+    first = shots["half"] == "first"
+    past = player_estimates(shots[first], X[first], idata, min_shots=1)
+    future_rows = ~first & shots["player_id"].isin(past["player_id"])
+    future = player_estimates(shots[future_rows], X[future_rows], idata, min_shots=1)
+    table = past[["player_id", "player_name", "shots", "goals", "expected_goals_avg_finisher",
+                  "raw_above_per100"]].merge(
+        future[["player_id", "shots", "goals", "expected_goals_avg_finisher", "above_per100_mean"]],
+        on="player_id", suffixes=("_1", "_2"))
+    table = table.rename(columns={"expected_goals_avg_finisher_1": "xg_1", "expected_goals_avg_finisher_2": "xg_2",
+                                  "raw_above_per100": "raw_per100_1", "above_per100_mean": "model_per100_2"})
+    return add_forecasts(table)
+
+
+def add_forecasts(table):
+    """Second-half goals above xG: what happened, and what each method predicted."""
+    t = table.copy()
+    t["actual"] = t["goals_2"] - t["xg_2"]
+    t["average"] = 0.0
+    t["raw"] = t["raw_per100_1"] / 100 * t["shots_2"]
+    t["model"] = t["model_per100_2"] / 100 * t["shots_2"]
+    return t
+
+
+# ---------- scoring ----------
+
+def compare(t, n_boot=N_BOOT, seed=SEED):
+    """Mean squared error of each method's second-half forecast, in goals².
+
+    The interval is for (method's MSE − model's MSE), from resampling players:
+    above zero means the method predicted worse than the model.
+    """
+    rng = np.random.default_rng(seed)
+    errors = {m: ((t[m] - t["actual"]) ** 2).to_numpy() for m in METHODS}
+    resample = rng.integers(0, len(t), size=(n_boot, len(t)))
+    rows = []
+    for m in METHODS:
+        diff = errors[m][resample].mean(axis=1) - errors["model"][resample].mean(axis=1)
+        rows.append({"method": m, "mse": errors[m].mean(), "rmse": np.sqrt(errors[m].mean()),
+                     "vs_model": errors[m].mean() - errors["model"].mean(),
+                     "vs_model_5": np.quantile(diff, 0.05), "vs_model_95": np.quantile(diff, 0.95)})
+    return pd.DataFrame(rows)
+
+
+def carry_over(t, x, y):
+    """Slope of y on x, weighted by second-half shots: the share of x that shows up in y."""
+    w = t["shots_2"].to_numpy()
+    xs, ys = t[x].to_numpy(), t[y].to_numpy()
+    xm, ym = np.average(xs, weights=w), np.average(ys, weights=w)
+    return float(np.sum(w * (xs - xm) * (ys - ym)) / np.sum(w * (xs - xm) ** 2))
+
+
+def carry_over_interval(t, n_boot=N_BOOT, seed=SEED):
+    """Observed carry-over of first-half over-performance into the second half, with a 90% interval."""
+    t = t.assign(actual_per100_2=100 * t["actual"] / t["shots_2"])
+    rng = np.random.default_rng(seed)
+    boots = [carry_over(t.iloc[rng.integers(0, len(t), len(t))], "raw_per100_1", "actual_per100_2")
+             for _ in range(n_boot)]
+    return (carry_over(t, "raw_per100_1", "actual_per100_2"), np.quantile(boots, 0.05), np.quantile(boots, 0.95),
+            carry_over(t, "raw_per100_1", "model_per100_2"))
+
+
+# ---------- figure ----------
+
+def pooled_per100(df, column):
+    return 100 * df[column].sum() / df["shots_2"].sum()
+
+
+def plot_backtest(t, path, n_bins=N_BINS, n_boot=N_BOOT, seed=SEED):
+    """Players binned by first-half record: what each method predicted for the second half, and what happened."""
+    rng = np.random.default_rng(seed)
+    t = t.assign(bin=pd.qcut(t["raw_per100_1"].rank(method="first"), n_bins, labels=False))
+    rows = []
+    for _, b in t.groupby("bin"):
+        boots = [pooled_per100(b.iloc[rng.integers(0, len(b), len(b))], "actual") for _ in range(n_boot)]
+        rows.append({"x": (b["raw_per100_1"] * b["shots_1"]).sum() / b["shots_1"].sum(),  # pooled first-half record
+                     "raw": pooled_per100(b, "raw"), "model": pooled_per100(b, "model"),
+                     "actual": pooled_per100(b, "actual"),
+                     "low": np.quantile(boots, 0.05), "high": np.quantile(boots, 0.95)})
+    bins = pd.DataFrame(rows)
+
+    fig, ax = plt.subplots(figsize=(7.4, 5.2))
+    ax.axhline(0, color=AXIS, lw=0.8, zorder=0)
+    ax.plot(bins["x"], bins["raw"], color=ORANGE, lw=2, marker="s", ms=7, mec="white", mew=1.5, zorder=3,
+            label="Forecast: first-half record carries over")
+    ax.plot(bins["x"], bins["model"], color=BLUE, lw=2, marker="o", ms=7, mec="white", mew=1.5, zorder=4,
+            label="Forecast: model's shrunk estimate")
+    ax.errorbar(bins["x"], bins["actual"], yerr=[bins["actual"] - bins["low"], bins["high"] - bins["actual"]],
+                fmt="D", color=INK, ms=6, mec="white", mew=1.2, elinewidth=1.2, capsize=3, zorder=5,
+                label="What happened (90% range)")
+    for label, col, dy in [("raw record", "raw", 10), ("model", "model", -12)]:
+        last = bins.iloc[-1]
+        ax.annotate(label, (last["x"], last[col]), xytext=(8, dy), textcoords="offset points",
+                    va="center", fontsize=9, color=INK)
+    ax.set_xlabel(f"first-half record: (goals − xG) per 100 shots, players binned into {n_bins} equal groups")
+    ax.set_ylabel("second half: goals above xG per 100 shots")
+    ax.set_title(f"Does first-half finishing carry into the second half?\n"
+                 f"{len(t)} players with at least {MIN_SHOTS} first-half shots, 2015/16",
+                 loc="left", fontsize=11, fontweight="bold", color=INK)
+    ax.legend(loc="upper left", frameon=False, fontsize=8.5, labelcolor=INK_2)
+    ax.grid(color=GRID, lw=0.8)
+    ax.set_axisbelow(True)
+    for side in ["top", "right"]:
+        ax.spines[side].set_visible(False)
+    fig.savefig(path, dpi=150, bbox_inches="tight")
+    plt.close(fig)
+    return bins
+
+
+# ---------- report ----------
+
+def comparison_markdown(scores, n_players):
+    rows = "\n".join(
+        f"| {METHODS[r.method]} | {r.rmse:.2f} | "
+        + ("— | — |" if r.method == "model" else f"{r.vs_model:+.3f} | {r.vs_model_5:+.3f} to {r.vs_model_95:+.3f} |")
+        for r in scores.itertuples())
+    return f"""| Forecast of second-half goals above xG ({n_players} players) | RMSE (goals) | MSE minus model's | 90% interval |
+|---|---|---|---|
+{rows}"""
+
+
+def demo_markdown(t, n=10):
+    top = t.sort_values("raw_per100_1", ascending=False).head(n)
+    rows = "\n".join(
+        f"| {r.player_name} | {r.shots_1} | {r.goals_1} | {r.xg_1:.1f} | {signed(r.raw_per100_1)} | "
+        f"{signed(r.model_per100_2)} | {r.shots_2} | {r.goals_2} | {r.xg_2:.1f} | {signed(100 * r.actual / r.shots_2)} |"
+        for r in top.itertuples())
+    return f"""| Player | 1st-half shots | Goals | xG | Raw per 100 | Model forecast per 100 | 2nd-half shots | Goals | xG | Actual per 100 |
+|---|---|---|---|---|---|---|---|---|---|
+{rows}"""
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--no-fit", action="store_true", help="use the saved first-half posterior")
+    args = parser.parse_args()
+
+    con = connect(read_only=True)
+    shots = load_shots(con)
+    con.close()
+    X = first_half_inputs(shots)
+    idata = az.from_netcdf(posterior_path(FIT_NAME)) if args.no_fit else fit_first_half(shots, X)
+    d = diagnostics(idata)
+    sigma = idata.posterior["sigma"].values.ravel()
+    print(f"[first half] max R-hat {d['max_rhat']:.4f}, min ESS bulk {d['min_ess_bulk']:.0f} / tail "
+          f"{d['min_ess_tail']:.0f}, divergences {d['divergences']}", flush=True)
+
+    table = player_table(shots, X, idata)
+    established = table[table["shots_1"] >= MIN_SHOTS]
+    scores_all, scores_est = compare(table), compare(established)
+    slope, slope_low, slope_high, model_slope = carry_over_interval(established)
+    REPORTS_DIR.mkdir(exist_ok=True)
+    plot_backtest(established, REPORTS_DIR / "backtest.png")
+
+    halves = shots.groupby("half").agg(matches=("match_id", "nunique"), shots=("shot_id", "size"),
+                                       goals=("is_goal", "sum"))
+    headline = f"""Fitted on the first half of 2015/16 only ({int(halves.loc['first', 'matches']):,} matches,
+{int(halves.loc['first', 'shots']):,} shots) and tested on the second half ({int(halves.loc['second', 'matches']):,} matches,
+{int(halves.loc['second', 'shots']):,} shots). First-half fit: max R-hat {d['max_rhat']:.4f}, {d['divergences']} divergences;
+σ {sigma.mean():.3f} (90% interval {np.quantile(sigma, 0.05):.3f} to {np.quantile(sigma, 0.95):.3f}).
+
+{comparison_markdown(scores_est, len(established))}
+
+Players with at least {MIN_SHOTS} first-half shots. **Carry-over:** of a player's first-half over-performance
+(goals − xG per shot), a share of **{slope:.2f}** showed up in the second half (90% interval {slope_low:.2f} to
+{slope_high:.2f}). The raw record assumes 1; the model's forecasts assumed {model_slope:.2f}."""
+
+    text = f"""# Back-test: does the finishing estimate predict the future?
+
+Generated by `python -m src.backtest`. Do not edit by hand.
+
+{headline}
+
+## Every player with shots in both halves
+
+{comparison_markdown(scores_all, len(table))}
+
+## The ten best first-half records, and what happened next
+
+{demo_markdown(established)}
+
+## How to read this
+
+Each method forecasts a player's second-half goals above xG, given the shots he actually took.
+RMSE is the typical forecast error in goals. "MSE minus model's" above zero means the method forecast
+worse than the model; its interval comes from resampling players, and an interval that includes zero
+means the data can't tell the two apart.
+"""
+    (REPORTS_DIR / "backtest.md").write_text(text, encoding="utf-8")
+    write_readme_block("BACKTEST", headline)
+    print(scores_all.round(4).to_string(index=False))
+    print(scores_est.round(4).to_string(index=False))
+    print(f"carry-over {slope:.3f} [{slope_low:.3f}, {slope_high:.3f}], model assumed {model_slope:.3f}")
+    print("wrote reports/backtest.md, reports/backtest.png and the BACKTEST block of README.md")
+
+
+if __name__ == "__main__":
+    main()
