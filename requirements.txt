@@ -1,5 +1,6 @@
 # Python 3.11. Install with: pip install -r requirements.txt
 statsbombpy==1.22.0
+requests==2.34.2   # installed with statsbombpy; src/mls.py also calls the ASA API with it
 pandas==3.1.2
 duckdb==2.0.1
 pymc==5.28.5

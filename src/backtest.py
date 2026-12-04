@@ -120,17 +120,17 @@ def add_forecasts(table):
 
 # ---------- scoring ----------
 
-def compare(t, n_boot=N_BOOT, seed=SEED):
+def compare(t, methods=tuple(METHODS), n_boot=N_BOOT, seed=SEED):
     """Mean squared error of each method's second-half forecast, in goals².
 
     The interval is for (method's MSE − model's MSE), from resampling players:
     above zero means the method predicted worse than the model.
     """
     rng = np.random.default_rng(seed)
-    errors = {m: ((t[m] - t["actual"]) ** 2).to_numpy() for m in METHODS}
+    errors = {m: ((t[m] - t["actual"]) ** 2).to_numpy() for m in methods}
     resample = rng.integers(0, len(t), size=(n_boot, len(t)))
     rows = []
-    for m in METHODS:
+    for m in methods:
         diff = errors[m][resample].mean(axis=1) - errors["model"][resample].mean(axis=1)
         rows.append({"method": m, "mse": errors[m].mean(), "rmse": np.sqrt(errors[m].mean()),
                      "vs_model": errors[m].mean() - errors["model"].mean(),
@@ -138,9 +138,9 @@ def compare(t, n_boot=N_BOOT, seed=SEED):
     return pd.DataFrame(rows)
 
 
-def carry_over(t, x, y):
-    """Slope of y on x, weighted by second-half shots: the share of x that shows up in y."""
-    w = t["shots_2"].to_numpy()
+def carry_over(t, x, y, weight="shots_2"):
+    """Slope of y on x, weighted by the forecast period's shots: the share of x that shows up in y."""
+    w = t[weight].to_numpy()
     xs, ys = t[x].to_numpy(), t[y].to_numpy()
     xm, ym = np.average(xs, weights=w), np.average(ys, weights=w)
     return float(np.sum(w * (xs - xm) * (ys - ym)) / np.sum(w * (xs - xm) ** 2))

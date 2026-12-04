@@ -104,9 +104,9 @@ def posterior_mean_xg(X, idata, chunk=500):
 
 # ---------- diagnostics ----------
 
-def diagnostics(idata):
+def diagnostics(idata, sampled=("intercept", "beta", "sigma", "z")):
     """Max R-hat, min bulk/tail ESS over every sampled parameter, and divergences."""
-    sampled = ["intercept", "beta", "sigma", "z"]
+    sampled = list(sampled)
     rhat = az.rhat(idata, var_names=sampled)
     ess_bulk = az.ess(idata, var_names=sampled, method="bulk")
     ess_tail = az.ess(idata, var_names=sampled, method="tail")

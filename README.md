@@ -169,6 +169,64 @@ noise, and slightly more of a streak carried over than the model expected.
 Full results, including every player with shots in both halves and the best first-half records, are in
 [reports/backtest.md](reports/backtest.md).
 
+### MLS: who converts best next season?
+
+StatsBomb's open data has no full MLS seasons, so this part uses the free
+[American Soccer Analysis](https://app.americansocceranalysis.com) API, which publishes each player's
+non-penalty shots, goals and ASA's own xG for every MLS season. ASA does not publish single shots, so the
+model is the same finishing model rebuilt for season totals: each player-season counts as one average
+chance, a correction per season keeps ASA's xG in line with that season's scoring, and each player's
+finishing skill uses the player's whole MLS career. Before ranking anyone, the same back-test as above is run
+across seasons: fitted on every season before the latest, it forecasts the latest season for every
+returning player.
+
+<!-- MLS:START -->
+Data: American Soccer Analysis, 2013-2026: 7,765 player-seasons,
+2,593 players, 153,339 non-penalty shots. 2026 so far:
+531 games (21 play-off games), the last on 2026-12-03.
+Spread of finishing skill in MLS (σ, log-odds): 0.072, 90% interval 0.025
+to 0.107.
+
+**Back-test** (fitted on 2013-2025, forecasting 2026):
+
+| Forecast of 2026 goals above xG (112 returning players with 30+ shots in 2026) | RMSE (goals) | MSE minus model's | 90% interval |
+|---|---|---|---|
+| Everyone finishes like an average finisher | 2.35 | +0.116 | -0.041 to +0.266 |
+| Last season's record carries over (2025) | 5.75 | +27.624 | +10.837 to +50.989 |
+| Career record carries over (2013-2025) | 5.22 | +21.811 | +5.674 to +45.120 |
+| Model's shrunk finishing estimate | 2.33 | — | — |
+
+Of a returning regular's career record above xG, a share of **-0.03** showed up in 2026
+(90% interval -0.11 to 0.07); of last season's record alone, -0.03
+(-0.11 to 0.06). The model's forecasts assumed 0.02.
+
+**Watch list for 2027** (fitted on 2013-2026; 142 players with at least 30 non-penalty shots
+in 2026; 0 of them have a 90% interval for θ above zero):
+
+| Rank | Player | 2026 team | Career shots | Goals | Average finisher | Raw per 100 | Odds vs average (90% range) | Model per 100 | Chance better | 2026 shots |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | Evander | FC Cincinnati | 401 | 50 | 31.0 | +4.7 | ×1.09 (×0.98 to ×1.27) | +0.7 | 88% | 107 |
+| 2 | Lionel Messi | Inter Miami CF | 482 | 80 | 60.2 | +4.1 | ×1.08 (×0.98 to ×1.24) | +0.9 | 88% | 185 |
+| 3 | Dejan Joveljic | Sporting Kansas City / Seattle Sounders FC | 308 | 63 | 48.3 | +4.8 | ×1.07 (×0.96 to ×1.22) | +0.8 | 82% | 76 |
+| 4 | Christian Ramírez | Austin FC | 327 | 68 | 55.3 | +3.9 | ×1.06 (×0.95 to ×1.20) | +0.8 | 78% | 35 |
+| 5 | Facundo Torres | Austin FC | 234 | 35 | 24.2 | +4.6 | ×1.05 (×0.94 to ×1.20) | +0.5 | 75% | 41 |
+<!-- MLS:END -->
+
+![Top MLS finishers by the model](reports/mls_top15.png)
+
+The back-test is the main result. In MLS, neither last season's finishing record nor a whole career's
+predicted the following season: forecasting from either did far worse than assuming everyone is
+average. The model, which pulls almost every record back to average, did as well as that assumption,
+and no better by a margin the data can confirm. The watch list is the model's best guess at who converts
+best, but the gaps between its top players are small and none is confidently better than average. One
+caveat: ASA's xG ran high in the two latest seasons. The correction per season fixes the overall level,
+but not any change in how ASA's model values different kinds of shots.
+
+The [full ranking](reports/mls_finishing_2026.csv) is a CSV file, and the details,
+including the back-test for every returning player, in [reports/mls.md](reports/mls.md). MLS data:
+American Soccer Analysis, licensed CC BY-SA 4.0; the derived MLS tables are shared under the same
+licence.
+
 ### Scout reports
 
 [`reports/players/index.html`](reports/players/index.html) links one page for each of the best and
@@ -192,6 +250,7 @@ python -m src.model                  # both Bayesian fits, diagnostics
 python -m src.evaluate               # metrics, calibration plot, DATA and METRICS blocks above
 python -m src.report                 # finishing estimates, shrinkage plot, scout pages, FINISHERS block
 python -m src.backtest               # half-season back-test of the finishing estimates, BACKTEST block
+python -m src.mls                    # MLS from American Soccer Analysis: back-test, watch list, MLS block
 python -m pytest                     # tests
 ```
 
@@ -213,6 +272,7 @@ src/
   evaluate.py    log loss, Brier score, calibration, metrics report
   report.py      finishing estimates, shrinkage plot, scout pages
   backtest.py    fit on the first half of the season, forecast finishing in the second
+  mls.py         MLS season totals from American Soccer Analysis: model, back-test, watch list
 tests/           one test file per module
 notebooks/eda.ipynb   goal rates by distance, angle, body part and assist type; shot heatmap
 reports/         every generated table, figure and page

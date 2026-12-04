@@ -33,7 +33,7 @@ def test_block_writer_refuses_missing_markers(tmp_path):
 
 # Numbers that may appear in hand-written README prose: names, versions and the
 # definition of xG. None of them is a result.
-ALLOWED_IN_PROSE = ["2015/16", "Ligue 1", "3.11", "M4", "θ = 0"]
+ALLOWED_IN_PROSE = ["2015/16", "Ligue 1", "3.11", "M4", "θ = 0", "CC BY-SA 4.0"]
 
 
 def test_readme_prose_has_no_typed_numbers():
