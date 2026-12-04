@@ -5,6 +5,7 @@ Reads the full-fit posterior (data/posterior_full.nc) and writes:
     reports/shrinkage.png           raw over-performance against the model's estimate
     reports/players/*.html          one page each for the top 10 and bottom 10 finishers
     reports/players/index.html      the list of those 20, with links
+    README.md                       the FINISHERS block (sigma, shrinkage, top 10)
 
 Usage:
     python -m src.report
@@ -24,7 +25,7 @@ import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 
-from src.common import REPORTS_DIR, connect  # noqa: E402
+from src.common import REPORTS_DIR, connect, write_readme_block  # noqa: E402
 from src.design import model_inputs  # noqa: E402
 from src.model import posterior_path, xg_numpy  # noqa: E402
 from src.pitch import draw_half_pitch  # noqa: E402
@@ -86,14 +87,22 @@ def player_estimates(shots, X, idata, min_shots=MIN_SHOTS):
 
 
 def player_teams(con):
-    """Each player's team(s) and league(s), most shots first (some moved in January)."""
-    return con.sql("""
-        SELECT player_id,
-               string_agg(team, ' / ' ORDER BY n DESC) AS team,
-               string_agg(DISTINCT league, ' / ') AS league
-        FROM (SELECT player_id, team, league, count(*) AS n FROM features GROUP BY ALL)
+    """Each player's team(s) and league(s), most shots first (some moved in January).
+
+    Both lists are sorted the same way, by shots and then by name, so a player who
+    moved between leagues gets the leagues in the same order as the teams, every run.
+    """
+    teams = con.sql("""
+        SELECT player_id, string_agg(team, ' / ' ORDER BY n DESC, team) AS team
+        FROM (SELECT player_id, team, count(*) AS n FROM features GROUP BY ALL)
         GROUP BY player_id
     """).df()
+    leagues = con.sql("""
+        SELECT player_id, string_agg(league, ' / ' ORDER BY n DESC, league) AS league
+        FROM (SELECT player_id, league, count(*) AS n FROM features GROUP BY ALL)
+        GROUP BY player_id
+    """).df()
+    return teams.merge(leagues, on="player_id")
 
 
 # ---------- words ----------
@@ -319,6 +328,33 @@ goals to good chances than to poor ones. That is why the per-100 column is not a
     return page("Finishing reports, 2015/16", body)
 
 
+def readme_block(est, sigma, files):
+    """README block: the spread of finishing skill, how much the data can say, and the top 10."""
+    s_mean, s_low, s_high = sigma.mean(), np.quantile(sigma, 0.05), np.quantile(sigma, 0.95)
+    ten_percent = 1 / (1 + np.exp(-(np.log(0.1 / 0.9) + s_mean)))  # a 10% chance, one SD better finisher
+    excludes_zero = int(((est["above_per100_5"] > 0) | (est["above_per100_95"] < 0)).sum())
+    rows = "\n".join(
+        f"| {r.rank} | [{r.player_name}](reports/players/{files[r.player_id]}) | {r.team} | {r.shots} | {r.goals} "
+        f"| {r.expected_goals_avg_finisher:.1f} | {signed(r.above_per100_mean)} ({signed(r.above_per100_5)} to "
+        f"{signed(r.above_per100_95)}) | {100 * r.p_better:.0f}% |"
+        for r in est.head(N_PAGES).itertuples())
+    return f"""- **Spread of finishing skill between players (σ, log-odds):** {s_mean:.3f}, 90% interval
+  {s_low:.3f} to {s_high:.3f}. A finisher one SD better than average turns a 10% chance into {100 * ten_percent:.1f}%.
+- **{len(est)} players** have at least {MIN_SHOTS} non-penalty shots. Their raw records (goals minus xG per
+  100 shots) have an SD of {est["raw_above_per100"].std():.2f}; the model's estimates, {est["above_per100_mean"].std():.2f}.
+- **Players whose 90% range for goals above average excludes zero:** {excludes_zero} of {len(est)}.
+- **At least 90% likely to be better than average:** {int((est["p_better"] >= 0.9).sum())}.
+  **At least 90% likely to be worse:** {int((est["p_better"] <= 0.1).sum())}.
+
+Top {N_PAGES} by the model's estimate of finishing skill. "Average finisher" is the goals an average
+finisher would score from the same shots; "per 100 shots" is the estimated goals above that, with its
+90% range.
+
+| Rank | Player | Team | Shots | Goals | Average finisher | Per 100 shots | Chance better |
+|---|---|---|---|---|---|---|---|
+{rows}"""
+
+
 # ---------- helpers ----------
 
 def slug(name):
@@ -366,6 +402,8 @@ def main():
         (PLAYERS_DIR / files[row.player_id]).write_text(player_page(row, player_shots, axis_range, len(est)), encoding="utf-8")
     (PLAYERS_DIR / "index.html").write_text(index_page(top, bottom, files, len(est)), encoding="utf-8")
     print(f"wrote {len(files)} player pages and reports/players/index.html")
+    write_readme_block("FINISHERS", readme_block(est, idata.posterior["sigma"].values.ravel(), files))
+    print("updated the FINISHERS block in README.md")
 
 
 if __name__ == "__main__":

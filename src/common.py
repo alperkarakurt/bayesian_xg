@@ -10,6 +10,7 @@ DATA_DIR = ROOT / "data"
 RAW_DIR = DATA_DIR / "raw"
 DB_PATH = DATA_DIR / "xg.duckdb"
 REPORTS_DIR = ROOT / "reports"
+README_PATH = ROOT / "README.md"
 
 # The four complete 2015/16 league seasons in StatsBomb Open Data.
 # key -> (league name, competition_id, season_id)
@@ -51,3 +52,18 @@ def save_test_predictions(con, shot_ids, model, p):
     con.register("rows_df", pd.DataFrame({"shot_id": list(shot_ids), "model": model, "p": p}))
     con.execute("INSERT INTO test_predictions SELECT * FROM rows_df")
     con.unregister("rows_df")
+
+
+def write_readme_block(name, text, path=README_PATH):
+    """Replace what sits between <!-- NAME:START --> and <!-- NAME:END --> in the README.
+
+    Every number in the README lives in one of these blocks and is written by the
+    script that computed it, so the README cannot drift from the code's results.
+    """
+    start, end = f"<!-- {name}:START -->", f"<!-- {name}:END -->"
+    readme = path.read_text(encoding="utf-8")
+    if readme.count(start) != 1 or readme.count(end) != 1:
+        raise ValueError(f"{path.name} needs exactly one {start} ... {end} pair")
+    before, rest = readme.split(start)
+    _, after = rest.split(end)
+    path.write_text(f"{before}{start}\n{text.strip()}\n{end}{after}", encoding="utf-8")

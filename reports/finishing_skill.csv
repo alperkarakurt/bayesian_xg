@@ -19,7 +19,7 @@ rank,player_id,player_name,shots,goals,expected_goals_avg_finisher,raw_above_per
 18,2995,Ángel Fabián Di María Hernández,68,10,5.5898,6.4855,0.1089,-0.1328,0.3997,0.7826,-0.8209,2.9020,0.7400,Paris Saint-Germain,Ligue 1
 19,7022,Jesús Joaquín Fernández Sáez de la Torre,39,6,2.0144,10.2196,0.1042,-0.1498,0.4075,0.5684,-0.6600,2.2399,0.7295,Genoa / AC Milan,Serie A
 20,6862,Cédric Bakambu,49,12,7.6002,8.9791,0.1027,-0.1422,0.3823,1.2231,-1.4915,4.5895,0.7308,Villarreal,La Liga
-21,2955,Ronny Rodelin,76,10,5.6364,5.7415,0.1008,-0.1407,0.3942,0.7246,-0.8398,2.8392,0.7268,Stade Malherbe Caen / Caen / Lille,Ligue 1
+21,2955,Ronny Rodelin,76,10,5.6364,5.7415,0.1008,-0.1407,0.3942,0.7246,-0.8398,2.8392,0.7268,Stade Malherbe Caen / Lille,Ligue 1
 22,3372,Rachid Ghezzal,55,8,4.0615,7.1609,0.0998,-0.1503,0.3834,0.7196,-0.9019,2.7853,0.7295,Lyon,Ligue 1
 23,5207,Cristiano Ronaldo dos Santos Aveiro,219,29,23.3522,2.5789,0.0974,-0.1095,0.3361,0.8762,-0.8765,3.0480,0.7520,Real Madrid,La Liga
 24,4319,Edinson Roberto Cavani Gómez,85,19,14.3513,5.4691,0.0962,-0.1366,0.3642,1.1883,-1.5173,4.5179,0.7340,Paris Saint-Germain,Ligue 1
@@ -33,7 +33,7 @@ rank,player_id,player_name,shots,goals,expected_goals_avg_finisher,raw_above_per
 32,3535,Roberto Firmino Barbosa de Oliveira,65,10,6.0874,6.0194,0.0889,-0.1448,0.3692,0.7292,-1.0217,3.0376,0.7127,Liverpool,Premier League
 33,7130,Cheick Tidiane Diabaté,35,8,4.4474,10.1502,0.0879,-0.1563,0.3668,0.9929,-1.4875,4.1311,0.6963,Bordeaux,Ligue 1
 34,6987,Mauro Emanuel Icardi Rivero,57,15,11.0648,6.9038,0.0878,-0.1493,0.3578,1.0996,-1.6736,4.4563,0.7145,Inter Milan,Serie A
-35,20039,Anthony Martial,58,11,7.2314,6.4976,0.0877,-0.1547,0.3509,0.9063,-1.3748,3.6396,0.7218,Manchester United / AS Monaco,Ligue 1 / Premier League
+35,20039,Anthony Martial,58,11,7.2314,6.4976,0.0877,-0.1547,0.3509,0.9063,-1.3748,3.6396,0.7218,Manchester United / AS Monaco,Premier League / Ligue 1
 36,6832,Rubén Castro Martín,99,16,12.0958,3.9436,0.0846,-0.1532,0.3478,0.8419,-1.3224,3.4649,0.7113,Real Betis,La Liga
 37,5743,Paulo Bruno Exequiel Dybala,100,13,9.1184,3.8816,0.0839,-0.1562,0.3529,0.7039,-1.1025,2.9416,0.7023,Juventus,Serie A
 38,8180,Leonardo Pavoletti,67,14,10.2235,5.6365,0.0834,-0.1566,0.3579,0.9437,-1.5508,4.0223,0.7047,Genoa,Serie A
@@ -117,19 +117,19 @@ rank,player_id,player_name,shots,goals,expected_goals_avg_finisher,raw_above_per
 116,3621,Eden Hazard,36,4,2.6953,3.6243,0.0343,-0.2238,0.3087,0.2964,-1.3514,2.2537,0.5853,Chelsea,Premier League
 117,4271,Andy Carroll,54,8,6.5015,2.7751,0.0341,-0.2181,0.3005,0.3947,-1.9192,3.0704,0.5865,West Ham United,Premier League
 118,6563,Juan Pablo Añor Acosta,32,4,2.8311,3.6528,0.0338,-0.2309,0.2966,0.2942,-1.4679,2.2831,0.5900,Málaga,La Liga
-119,15296,Romain Alessandrini,58,5,3.6582,2.3135,0.0334,-0.2214,0.3027,0.2307,-1.0860,1.8079,0.5837,Olympique de Marseille / Marseille,Ligue 1
+119,15296,Romain Alessandrini,58,5,3.6582,2.3135,0.0334,-0.2214,0.3027,0.2307,-1.0860,1.8079,0.5837,Olympique de Marseille,Ligue 1
 120,23416,Stefan Šćepović,30,6,4.7375,4.2083,0.0330,-0.2184,0.3047,0.5024,-2.5211,4.0978,0.5810,Getafe,La Liga
 121,3958,Pedro Eliezer Rodríguez Ledesma,59,7,5.5825,2.4025,0.0330,-0.2146,0.2954,0.3152,-1.5188,2.4711,0.5737,Chelsea,Premier League
 122,7793,Kevin Lasagna,42,5,3.7121,3.0664,0.0319,-0.2368,0.3165,0.2648,-1.4027,2.2430,0.5710,Carpi,Serie A
 123,3501,Philippe Coutinho Correia,111,8,6.5514,1.3050,0.0318,-0.2143,0.2900,0.2200,-1.0422,1.7236,0.5760,Liverpool,Premier League
-124,3196,Wahbi Khazri,65,7,5.6833,2.0257,0.0317,-0.2153,0.3027,0.2627,-1.3550,2.2028,0.5760,Bordeaux / Sunderland,Premier League / Ligue 1
+124,3196,Wahbi Khazri,65,7,5.6833,2.0257,0.0317,-0.2153,0.3027,0.2627,-1.3550,2.2028,0.5760,Bordeaux / Sunderland,Ligue 1 / Premier League
 125,6948,Sergio Floccari,46,6,4.5365,3.1816,0.0312,-0.2247,0.3018,0.3380,-1.7385,2.8179,0.5733,Bologna / Sassuolo,Serie A
 126,5472,Mario Mandžukić,40,10,8.7741,3.0647,0.0312,-0.2208,0.2920,0.4873,-2.8332,4.1467,0.5827,Juventus,Serie A
 127,3497,Vicente Iborra De La Fuente,32,7,5.5900,4.4061,0.0309,-0.2279,0.2947,0.4812,-2.7493,4.0549,0.5797,Sevilla,La Liga
-128,5689,Juan Guillermo Cuadrado Bello,37,4,2.7500,3.3784,0.0307,-0.2258,0.3040,0.2068,-1.0633,1.7240,0.5663,Juventus / Chelsea,Premier League / Serie A
+128,5689,Juan Guillermo Cuadrado Bello,37,4,2.7500,3.3784,0.0307,-0.2258,0.3040,0.2068,-1.0633,1.7240,0.5663,Juventus / Chelsea,Serie A / Premier League
 129,7465,Daniele Baselli,33,4,2.8184,3.5806,0.0305,-0.2260,0.3086,0.2681,-1.4307,2.3107,0.5727,Torino,Serie A
 130,8871,Marco Borriello,54,7,5.7523,2.3106,0.0294,-0.2180,0.2880,0.2979,-1.6445,2.5128,0.5773,Carpi / Atalanta,Serie A
-131,3639,Georges-Kévin Nkoudou Mbida,48,5,3.6523,2.8076,0.0293,-0.2409,0.2993,0.2633,-1.4426,2.2154,0.5715,Olympique de Marseille / Marseille,Ligue 1
+131,3639,Georges-Kévin Nkoudou Mbida,48,5,3.6523,2.8076,0.0293,-0.2409,0.2993,0.2633,-1.4426,2.2154,0.5715,Olympique de Marseille,Ligue 1
 132,27853,Mauro Matías Zárate,70,7,5.5839,2.0230,0.0287,-0.2169,0.2768,0.2303,-1.2732,1.8911,0.5763,Fiorentina / West Ham United,Serie A / Premier League
 133,7037,Lorenzo Insigne,133,10,8.7520,0.9384,0.0285,-0.2253,0.2820,0.2069,-1.1413,1.7281,0.5750,Napoli,Serie A
 134,16586,Fernando Lucas Martins,48,4,2.8893,2.3139,0.0277,-0.2316,0.2984,0.2065,-1.1500,1.8027,0.5685,Sampdoria,Serie A
@@ -144,7 +144,7 @@ rank,player_id,player_name,shots,goals,expected_goals_avg_finisher,raw_above_per
 143,16308,Leandro Daniel Paredes,53,2,1.1230,1.6547,0.0239,-0.2506,0.3118,0.0765,-0.4473,0.7338,0.5627,Empoli,Serie A
 144,5554,Blerim Džemaili,37,3,2.0018,2.6977,0.0239,-0.2391,0.3029,0.1660,-1.0195,1.6268,0.5580,Genoa,Serie A
 145,3230,Alassane Pléa,47,6,5.1268,1.8579,0.0238,-0.2343,0.2973,0.2596,-1.7887,2.6830,0.5553,OGC Nice,Ligue 1
-146,9554,Steven Fletcher,41,6,5.0529,2.3100,0.0227,-0.2375,0.2916,0.3059,-2.1892,3.1786,0.5527,Sunderland / Olympique de Marseille / Marseille,Ligue 1 / Premier League
+146,9554,Steven Fletcher,41,6,5.0529,2.3100,0.0227,-0.2375,0.2916,0.3059,-2.1892,3.1786,0.5527,Sunderland / Olympique de Marseille,Premier League / Ligue 1
 147,6381,Saúl Ñíguez Esclapez,47,4,2.9803,2.1696,0.0221,-0.2401,0.2989,0.1807,-1.2222,1.8348,0.5535,Atlético Madrid,La Liga
 148,31687,Adryan Oliveira Tavares,31,3,2.0891,2.9383,0.0219,-0.2430,0.2995,0.1851,-1.2917,1.9380,0.5507,Nantes,Ligue 1
 149,38389,Alberto Gilardino,49,10,8.8935,2.2581,0.0218,-0.2223,0.2776,0.3287,-2.5423,3.5616,0.5605,Palermo,Serie A
@@ -157,7 +157,7 @@ rank,player_id,player_name,shots,goals,expected_goals_avg_finisher,raw_above_per
 156,3114,Emiliano Sala,60,6,5.2531,1.2448,0.0202,-0.2409,0.2918,0.2210,-1.6330,2.3992,0.5407,Nantes,Ligue 1
 157,5469,Marcelo Brozović,56,4,3.2552,1.3301,0.0195,-0.2387,0.2875,0.1552,-1.1249,1.6819,0.5470,Inter Milan,Serie A
 158,7781,Felipe Salvador Caicedo Corozo,41,8,7.3264,1.6429,0.0195,-0.2313,0.2737,0.2929,-2.4881,3.3537,0.5573,Espanyol,La Liga
-159,3420,Rémy Cabella,49,5,4.3925,1.2399,0.0189,-0.2308,0.2786,0.2011,-1.5809,2.2913,0.5450,Olympique de Marseille / Marseille,Ligue 1
+159,3420,Rémy Cabella,49,5,4.3925,1.2399,0.0189,-0.2308,0.2786,0.2011,-1.5809,2.2913,0.5450,Olympique de Marseille,Ligue 1
 160,3603,Mame Biram Diouf,32,5,4.2183,2.4428,0.0189,-0.2376,0.2838,0.2648,-2.2064,3.0597,0.5405,Stoke City,Premier League
 161,3673,Yassine Benzia,37,5,4.2925,1.9121,0.0181,-0.2524,0.2931,0.2509,-2.1709,3.0112,0.5465,Lille,Ligue 1
 162,15689,Floyd Ayité,68,6,5.1632,1.2305,0.0177,-0.2368,0.2841,0.1814,-1.4299,2.1246,0.5420,Bastia,Ligue 1
@@ -182,7 +182,7 @@ rank,player_id,player_name,shots,goals,expected_goals_avg_finisher,raw_above_per
 181,7141,Giuseppe Rossi,48,5,4.5132,1.0141,0.0130,-0.2514,0.2834,0.1824,-1.8335,2.5325,0.5325,Levante UD / Fiorentina,La Liga / Serie A
 182,7949,Artur Ioniţă,40,4,3.3417,1.6456,0.0128,-0.2452,0.2763,0.1580,-1.6044,2.1912,0.5335,Hellas Verona,Serie A
 183,5463,Luka Modrić,35,2,1.5982,1.1479,0.0126,-0.2484,0.2864,0.1002,-0.9394,1.3552,0.5347,Real Madrid,La Liga
-184,2959,Julien Féret,32,3,2.4296,1.7825,0.0123,-0.2618,0.2805,0.1330,-1.5007,1.9177,0.5387,Stade Malherbe Caen / Caen,Ligue 1
+184,2959,Julien Féret,32,3,2.4296,1.7825,0.0123,-0.2618,0.2805,0.1330,-1.5007,1.9177,0.5387,Stade Malherbe Caen,Ligue 1
 185,6880,Arnaldo Antonio Sanabria Ayala,51,10,9.4905,0.9990,0.0121,-0.2528,0.2691,0.2238,-3.0429,3.6713,0.5363,Sporting Gijón,La Liga
 186,3538,Wayne Mark Rooney,70,7,6.5012,0.7125,0.0111,-0.2390,0.2584,0.1321,-1.5857,1.9925,0.5350,Manchester United,Premier League
 187,6979,Stephan El Shaarawy,74,8,7.5616,0.5924,0.0111,-0.2316,0.2563,0.1378,-1.6867,2.1583,0.5302,AS Roma / AS Monaco,Serie A / Ligue 1
@@ -246,7 +246,7 @@ rank,player_id,player_name,shots,goals,expected_goals_avg_finisher,raw_above_per
 245,5198,Diego da Silva Costa,70,12,12.2863,-0.4089,-0.0045,-0.2572,0.2481,0.0132,-2.8646,3.1347,0.4828,Chelsea,Premier League
 246,9485,Craig Gardner,49,3,3.3941,-0.8043,-0.0054,-0.2687,0.2600,0.0197,-1.3654,1.5613,0.4933,West Bromwich Albion,Premier League
 247,3304,Harry Arter,36,1,1.1454,-0.4038,-0.0056,-0.2872,0.2630,0.0206,-0.7614,0.8951,0.4885,AFC Bournemouth,Premier League
-248,3457,Michy Batshuayi Tunga,121,15,15.1932,-0.1597,-0.0064,-0.2457,0.2278,-0.0009,-2.2193,2.3814,0.4845,Olympique de Marseille / Marseille,Ligue 1
+248,3457,Michy Batshuayi Tunga,121,15,15.1932,-0.1597,-0.0064,-0.2457,0.2278,-0.0009,-2.2193,2.3814,0.4845,Olympique de Marseille,Ligue 1
 249,3670,Jonathan Walters,33,5,5.2779,-0.8420,-0.0064,-0.2781,0.2512,-0.0030,-2.7913,2.8592,0.4883,Stoke City,Premier League
 250,4891,Ibrahim Afellay,39,2,2.1864,-0.4781,-0.0070,-0.2786,0.2699,0.0192,-1.2467,1.5071,0.4845,Stoke City,Premier League
 251,6401,Kevin Gameiro,68,12,12.3634,-0.5344,-0.0071,-0.2530,0.2320,-0.0245,-3.0217,3.1203,0.4770,Sevilla,La Liga
@@ -338,14 +338,14 @@ rank,player_id,player_name,shots,goals,expected_goals_avg_finisher,raw_above_per
 337,8103,Mattia Destro,64,6,7.2249,-1.9139,-0.0288,-0.2964,0.2305,-0.1845,-2.4043,2.2004,0.4275,Bologna,Serie A
 338,5678,Jefferson Andrés Lerma Solís,37,1,2.1143,-3.0115,-0.0289,-0.3020,0.2289,-0.0914,-1.2429,1.1437,0.4258,Levante UD,La Liga
 339,3233,Raheem Sterling,51,6,7.2952,-2.5396,-0.0293,-0.3030,0.2218,-0.2244,-2.7350,2.3280,0.4310,Manchester City,Premier League
-340,23761,Alhassane Bangoura,34,1,2.1500,-3.3822,-0.0299,-0.3196,0.2445,-0.1054,-1.5558,1.4936,0.4345,Rayo Vallecano / Stade de Reims,Ligue 1 / La Liga
+340,23761,Alhassane Bangoura,34,1,2.1500,-3.3822,-0.0299,-0.3196,0.2445,-0.1054,-1.5558,1.4936,0.4345,Rayo Vallecano / Stade de Reims,La Liga / Ligue 1
 341,7777,Federico Bernardeschi,54,2,3.2645,-2.3416,-0.0300,-0.3101,0.2313,-0.1022,-1.4712,1.3687,0.4275,Fiorentina,Serie A
 342,3111,Gilles Sunu,46,2,3.2782,-2.7786,-0.0302,-0.3024,0.2284,-0.1234,-1.6283,1.5131,0.4290,Angers,Ligue 1
 343,7721,John Tshibumbu,32,3,4.1991,-3.7472,-0.0302,-0.3032,0.2288,-0.2237,-2.7158,2.3812,0.4375,Gazélec Ajaccio,Ligue 1
-344,6600,Claudio Beauvue,74,5,6.2403,-1.6761,-0.0304,-0.2934,0.2245,-0.1511,-1.8551,1.6882,0.4218,Lyon / Celta Vigo,La Liga / Ligue 1
+344,6600,Claudio Beauvue,74,5,6.2403,-1.6761,-0.0304,-0.2934,0.2245,-0.1511,-1.8551,1.6882,0.4218,Lyon / Celta Vigo,Ligue 1 / La Liga
 345,7791,Seko Fofana,33,1,2.0309,-3.1239,-0.0304,-0.3056,0.2271,-0.1081,-1.4025,1.2565,0.4363,Bastia,Ligue 1
 346,3289,Romelu Lukaku Menama,114,17,18.5883,-1.3932,-0.0308,-0.2717,0.2016,-0.2823,-2.8197,2.3708,0.4240,Everton,Premier League
-347,2992,Vincent Bessat,40,1,2.1816,-2.9539,-0.0314,-0.3195,0.2314,-0.0981,-1.3631,1.2480,0.4313,Stade Malherbe Caen / Caen,Ligue 1
+347,2992,Vincent Bessat,40,1,2.1816,-2.9539,-0.0314,-0.3195,0.2314,-0.0981,-1.3631,1.2480,0.4313,Stade Malherbe Caen,Ligue 1
 348,7131,Domenico Berardi,83,4,5.1805,-1.4223,-0.0317,-0.3011,0.2235,-0.1140,-1.3955,1.2759,0.4240,Sassuolo,Serie A
 349,15893,Víctor Rodríguez Romero,45,2,3.3573,-3.0162,-0.0321,-0.3128,0.2340,-0.1388,-1.7998,1.6667,0.4285,Getafe,La Liga
 350,3436,Idrissa Gana Gueye,30,0,1.0965,-3.6551,-0.0326,-0.2970,0.2208,-0.0728,-0.8912,0.8429,0.4143,Aston Villa,Premier League
@@ -355,7 +355,7 @@ rank,player_id,player_name,shots,goals,expected_goals_avg_finisher,raw_above_per
 354,20521,Bafétimbi Gomis,58,5,6.3892,-2.3952,-0.0354,-0.3096,0.2216,-0.2279,-2.3450,2.0063,0.4193,Swansea City,Premier League
 355,6926,Alen Halilović,59,3,4.4446,-2.4485,-0.0359,-0.3048,0.2130,-0.1558,-1.6107,1.3569,0.4143,Sporting Gijón,La Liga
 356,7105,Fabián Ariel Orellana Valenzuela,76,6,7.3876,-1.8258,-0.0364,-0.3017,0.2134,-0.2081,-1.9806,1.6370,0.4052,Celta Vigo,La Liga
-357,7788,Ciro Immobile,48,5,6.4686,-3.0596,-0.0366,-0.3056,0.2097,-0.2872,-2.7803,2.2291,0.4093,Torino / Sevilla,La Liga / Serie A
+357,7788,Ciro Immobile,48,5,6.4686,-3.0596,-0.0366,-0.3056,0.2097,-0.2872,-2.7803,2.2291,0.4093,Torino / Sevilla,Serie A / La Liga
 358,5589,Sergej Milinković-Savić,36,1,2.3334,-3.7040,-0.0370,-0.3123,0.2170,-0.1522,-1.6122,1.3899,0.4085,Lazio,Serie A
 359,401505,Jacques Zoua Daogari,47,3,4.5773,-3.3560,-0.0389,-0.3116,0.2170,-0.2339,-2.1714,1.7917,0.4060,Gazélec Ajaccio,Ligue 1
 360,3018,Giovanni-Guy Yann Sio,70,7,8.7619,-2.5169,-0.0391,-0.3012,0.1991,-0.2989,-2.5808,1.9844,0.4040,Rennes,Ligue 1
@@ -393,7 +393,7 @@ rank,player_id,player_name,shots,goals,expected_goals_avg_finisher,raw_above_per
 392,40122,Oscar dos Santos Emboaba Júnior,49,2,4.1188,-4.3241,-0.0587,-0.3493,0.2005,-0.3308,-2.1213,1.4912,0.3735,Chelsea,Premier League
 393,5458,Odion Jude Ighalo,111,15,17.9126,-2.6239,-0.0592,-0.3011,0.1592,-0.6127,-3.2148,1.9049,0.3402,Watford,Premier League
 394,3371,Mario Barwuah Balotelli,42,1,3.2693,-5.4031,-0.0596,-0.3455,0.1962,-0.3152,-1.9530,1.3254,0.3615,AC Milan,Serie A
-395,2991,Hervé Bazile,33,0,2.1799,-6.6057,-0.0599,-0.3508,0.2076,-0.2672,-1.6760,1.2144,0.3638,Stade Malherbe Caen / Caen,Ligue 1
+395,2991,Hervé Bazile,33,0,2.1799,-6.6057,-0.0599,-0.3508,0.2076,-0.2672,-1.6760,1.2144,0.3638,Stade Malherbe Caen,Ligue 1
 396,6899,Rubén Pardo Gutiérrez,37,0,2.3133,-6.2522,-0.0605,-0.3564,0.2013,-0.2648,-1.6796,1.1861,0.3575,Real Sociedad,La Liga
 397,5719,Marco Asensio Willemsen,59,4,6.5528,-4.3268,-0.0613,-0.3414,0.1878,-0.4542,-2.6368,1.7149,0.3583,Espanyol,La Liga
 398,3091,Moussa Sissoko,39,1,3.4992,-6.4083,-0.0626,-0.3521,0.1955,-0.3873,-2.3141,1.5556,0.3628,Newcastle United,Premier League
@@ -405,7 +405,7 @@ rank,player_id,player_name,shots,goals,expected_goals_avg_finisher,raw_above_per
 404,6580,José Luis García del Pozo,36,0,2.5324,-7.0345,-0.0653,-0.3659,0.1929,-0.2778,-1.6507,1.0489,0.3463,Málaga,La Liga
 405,8167,Sergio Ezequiel Araújo,61,5,7.6702,-4.3773,-0.0663,-0.3372,0.1792,-0.5040,-2.6512,1.6391,0.3412,Las Palmas,La Liga
 406,5560,Carlos Alberto Vela Garrido,61,5,7.8323,-4.6431,-0.0670,-0.3368,0.1771,-0.5812,-2.9915,1.8328,0.3362,Real Sociedad,La Liga
-407,3038,Andy Delort,138,8,11.0861,-2.2363,-0.0671,-0.3280,0.1625,-0.3816,-1.9105,1.1280,0.3287,Stade Malherbe Caen / Caen,Ligue 1
+407,3038,Andy Delort,138,8,11.0861,-2.2363,-0.0671,-0.3280,0.1625,-0.3816,-1.9105,1.1280,0.3287,Stade Malherbe Caen,Ligue 1
 408,7011,Fabio Quagliarella,100,7,10.0381,-3.0381,-0.0677,-0.3333,0.1665,-0.4663,-2.3748,1.3968,0.3267,Sampdoria / Torino,Serie A
 409,10919,Juraj Kucka,51,1,3.7399,-5.3723,-0.0679,-0.3580,0.1868,-0.3484,-1.9222,1.2297,0.3480,AC Milan,Serie A
 410,6821,Jesús Navas González,31,0,2.6069,-8.4093,-0.0684,-0.3467,0.1757,-0.3897,-2.0535,1.2401,0.3448,Manchester City,Premier League
@@ -415,7 +415,7 @@ rank,player_id,player_name,shots,goals,expected_goals_avg_finisher,raw_above_per
 414,7033,Nikola Kalinić,73,12,15.2836,-4.4980,-0.0720,-0.3370,0.1615,-0.8770,-4.1317,2.2478,0.3130,Fiorentina,Serie A
 415,2988,Memphis Depay,56,2,4.8113,-5.0203,-0.0725,-0.3571,0.1825,-0.3886,-1.9829,1.2227,0.3380,Manchester United,Premier League
 416,3246,Guido Marcelo Carrillo,48,4,6.9777,-6.2035,-0.0740,-0.3492,0.1648,-0.7104,-3.4187,1.8613,0.3207,AS Monaco,Ligue 1
-417,3302,Nordin Amrabat,34,0,2.6422,-7.7713,-0.0760,-0.3669,0.1753,-0.4318,-2.1566,1.2775,0.3240,Málaga / Watford,Premier League / La Liga
+417,3302,Nordin Amrabat,34,0,2.6422,-7.7713,-0.0760,-0.3669,0.1753,-0.4318,-2.1566,1.2775,0.3240,Málaga / Watford,La Liga / Premier League
 418,32608,Jerry Uche Mbakogu,32,1,3.9617,-9.2554,-0.0761,-0.3548,0.1776,-0.6457,-3.1110,1.8376,0.3230,Carpi,Serie A
 419,4269,Aleksandar Mitrović,78,7,10.4743,-4.4542,-0.0775,-0.3582,0.1667,-0.6786,-3.1879,1.7713,0.3095,Newcastle United,Premier League
 420,19846,Antonio Di Natale,31,1,4.1496,-10.1600,-0.0782,-0.3668,0.1737,-0.6116,-2.9179,1.6733,0.3282,Udinese,Serie A

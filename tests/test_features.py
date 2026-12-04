@@ -86,6 +86,24 @@ def test_features_hold_every_non_penalty_shot_once():
     assert n_features == n_distinct == n_non_penalty
 
 
+def test_every_shot_team_is_one_of_its_match_teams():
+    # Catches clubs named differently in the event data and the match list.
+    if not DB_PATH.exists():
+        pytest.skip("data/xg.duckdb is not built yet: run `python -m src.ingest` first")
+    con = connect(read_only=True)
+    try:
+        tables = {t for (t,) in con.sql("SHOW TABLES").fetchall()}
+        if "features" not in tables:
+            pytest.skip("features table not built yet: run `python -m src.features` first")
+        mismatched = con.sql("""
+            SELECT DISTINCT f.team FROM features f JOIN matches m USING (match_id)
+            WHERE f.team NOT IN (m.home_team, m.away_team)
+        """).fetchall()
+    finally:
+        con.close()
+    assert mismatched == []
+
+
 def test_rare_labels_are_folded_into_the_given_label():
     labels = pd.Series(["Regular Play"] * 5 + ["From Corner"] * 3 + ["Other"])
     merged = merge_rare(labels, min_count=3, into="Regular Play")

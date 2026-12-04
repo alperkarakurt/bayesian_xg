@@ -24,6 +24,11 @@ HALF_GOAL_WIDTH = 4.0         # posts at y = 36 and y = 44
 MIN_PLAY_PATTERN_SHOTS = 200
 COMMON_PLAY_PATTERN = "Regular Play"
 
+# In some 2015/16 Ligue 1 matches the event data names two clubs differently
+# from the match list. Map them to the match-list name, so each club has one
+# name. tests/test_features.py checks every shot's team against its match.
+TEAM_ALIASES = {"Caen": "Stade Malherbe Caen", "Marseille": "Olympique de Marseille"}
+
 
 # ---------- geometry ----------
 
@@ -110,6 +115,7 @@ def load_shots(con):
 def build_features(shots):
     """One row per shot with the model inputs, the outcome and ids for reports."""
     f = shots[["shot_id", "match_id", "league", "team", "player_id", "player_name", "x", "y"]].copy()
+    f["team"] = f["team"].replace(TEAM_ALIASES)
     f["is_goal"] = shots["is_goal"].astype(int)
     f["statsbomb_xg"] = shots["statsbomb_xg"]
     # One shot, a goal straight from a corner kick, is logged at x = 120.2 on

@@ -1,0 +1,213 @@
+# Bayesian xG and finishing skill
+
+Which players finish better than their chances suggest, and how sure can we be? This project
+builds an expected-goals (xG) model from StatsBomb's open event data for the 2015/16 Premier League,
+La Liga, Serie A and Ligue 1 seasons. It then adds a finishing-skill term for every player in a
+Bayesian hierarchical model. Partial pooling keeps a player with a short hot streak from being
+crowned the best finisher: each estimate is pulled toward average, harder the less evidence there
+is, and every estimate comes with an interval. The outputs are a ranked table, a
+shrinkage plot, and one-page scout reports written in plain English.
+
+Every result in this README sits between `<!-- ...:START -->` and `<!-- ...:END -->` markers. The
+script that computed it writes it there, so no result below is typed by hand.
+
+## Data
+
+<!-- DATA:START -->
+| League | Matches | Non-penalty shots | Goals | Goal rate |
+|---|---|---|---|---|
+| La Liga | 380 | 9,071 | 945 | 10.4% |
+| Ligue 1 | 377 | 8,723 | 852 | 9.8% |
+| Premier League | 380 | 9,817 | 914 | 9.3% |
+| Serie A | 380 | 9,877 | 858 | 8.7% |
+| **All four** | **1,517** | **37,488** | **3,569** | **9.5%** |
+
+Penalties are handled separately and are not in any model: there were 400 in these
+matches, and 300 were scored (75.0%).
+Own goals are not shots, so they are not counted either.
+<!-- DATA:END -->
+
+Data: [StatsBomb Open Data](https://github.com/statsbomb/open-data), read with `statsbombpy` and
+stored in a local DuckDB file.
+
+## Method
+
+1. **Features** for every non-penalty shot:
+   - distance to the centre of the goal, and the angle the goal mouth makes from the shot location
+   - body part (foot, head, other)
+   - first-time, under pressure, direct free kick
+   - play pattern (regular play, corner, counter and so on)
+   - the type of the assisting pass: cross, through ball, cutback, other pass, or none.
+2. **Split by match**, not by shot, so no match has shots in both the training and the test set.
+   Distance and angle are standardised with training-set means and SDs only.
+3. **Baseline:** an unpenalised logistic regression on the same features.
+4. **Bayesian model (PyMC, sampled with NumPyro's NUTS):**
+
+   ```
+   goal ~ Bernoulli(p),   logit(p) = intercept + X·β + θ[player]
+
+   intercept ~ Normal(−2, 1)     β ~ Normal(0, 1)     σ ~ HalfNormal(0.5)
+   z[player] ~ Normal(0, 1)      θ[player] = σ · z[player]    (non-centred)
+   ```
+
+   - **xG** is p with θ = 0: the chance that an *average finisher* scores the shot.
+   - **Finishing skill** is θ, a player's shift in the log-odds of scoring.
+   - The model is fitted twice:
+     - on the training shots only, which gives the test-set metrics;
+     - on every shot, which gives the finishing estimates.
+   - A test checks that the model recovers known parameters from simulated shots.
+5. **Evaluation on the test shots:**
+   - log loss and Brier score, against a constant-rate model and against StatsBomb's own xG
+   - predicted against actual goal totals
+   - a calibration curve.
+
+## Results
+
+### How good is the xG model?
+
+<!-- METRICS:START -->
+Leagues: La Liga, Ligue 1, Premier League, Serie A (2015/16), non-penalty shots.
+The split is by match: 1,214 training matches (29,979 shots) and
+303 test matches (7,509 shots, 673 goals, 20.0% of all shots).
+No match has shots in both sets.
+
+| Model | Log loss | Brier score | Predicted goals | Actual goals |
+|---|---|---|---|---|
+| Constant rate (training goal rate for every shot) | 0.3020 | 0.0816 | 725.4 ± 25.6 | 673 |
+| Baseline (logistic regression) | 0.2516 | 0.0708 | 709.8 ± 23.4 | 673 |
+| StatsBomb xG | 0.2386 | 0.0669 | 673.0 ± 22.5 | 673 |
+| Bayesian, population xG (θ = 0) | 0.2515 | 0.0708 | 697.2 ± 23.2 | 673 |
+
+Lower log loss and Brier score are better. Predicted goals is the sum of a model's
+probabilities over the test shots, ± one standard deviation of the actual total if the
+model were exactly right: sqrt(sum of p(1 - p)). A gap of one or two SDs between predicted
+and actual goals is ordinary chance; a much larger gap means the model is miscalibrated.
+<!-- METRICS:END -->
+
+![Calibration curves on the test set](reports/calibration.png)
+
+<!-- DIAGNOSTICS:START -->
+Sampler check (NUTS, 4 chains × 1000 draws, target_accept 0.95): train fit: max R-hat 1.0084, min bulk/tail ESS 680/563, 0 divergences; full fit: max R-hat 1.0072, min bulk/tail ESS 572/478, 0 divergences.
+<!-- DIAGNOSTICS:END -->
+Details are in [reports/diagnostics.md](reports/diagnostics.md).
+
+The Bayesian model and the baseline score almost the same as xG models: they share their features,
+and the priors are weak next to this much data. The Bayesian model's value is the player term and
+the intervals around every estimate. StatsBomb's xG scores better than both. It uses information
+this model doesn't have, such as where the defenders and the goalkeeper were (see Limitations).
+
+### Who finishes better than their chances?
+
+<!-- FINISHERS:START -->
+- **Spread of finishing skill between players (σ, log-odds):** 0.160, 90% interval
+  0.069 to 0.233. A finisher one SD better than average turns a 10% chance into 11.5%.
+- **428 players** have at least 30 non-penalty shots. Their raw records (goals minus xG per
+  100 shots) have an SD of 4.05; the model's estimates, 0.46.
+- **Players whose 90% range for goals above average excludes zero:** 0 of 428.
+- **At least 90% likely to be better than average:** 4.
+  **At least 90% likely to be worse:** 0.
+
+Top 10 by the model's estimate of finishing skill. "Average finisher" is the goals an average
+finisher would score from the same shots; "per 100 shots" is the estimated goals above that, with its
+90% range.
+
+| Rank | Player | Team | Shots | Goals | Average finisher | Per 100 shots | Chance better |
+|---|---|---|---|---|---|---|---|
+| 1 | [Zlatan Ibrahimović](reports/players/zlatan-ibrahimovic.html) | Paris Saint-Germain | 142 | 31 | 17.5 | +2.6 (0.0 to +5.9) | 95% |
+| 2 | [Gareth Frank Bale](reports/players/gareth-frank-bale.html) | Real Madrid | 81 | 19 | 8.8 | +2.1 (-0.2 to +5.3) | 91% |
+| 3 | [Luis Alberto Suárez Díaz](reports/players/luis-alberto-suarez-diaz.html) | Barcelona | 134 | 37 | 25.2 | +2.8 (-0.2 to +6.6) | 92% |
+| 4 | [Gonzalo Gerardo Higuaín](reports/players/gonzalo-gerardo-higuain.html) | Napoli | 179 | 33 | 22.0 | +2.0 (-0.3 to +4.9) | 91% |
+| 5 | [Antoine Griezmann](reports/players/antoine-griezmann.html) | Atlético Madrid | 90 | 21 | 12.6 | +1.9 (-0.7 to +5.4) | 86% |
+| 6 | [Hatem Ben Arfa](reports/players/hatem-ben-arfa.html) | OGC Nice | 87 | 12 | 5.8 | +0.9 (-0.6 to +2.9) | 80% |
+| 7 | [Mohamed Salah](reports/players/mohamed-salah.html) | AS Roma | 73 | 14 | 8.0 | +1.2 (-0.7 to +3.8) | 81% |
+| 8 | [Sofiane Boufal](reports/players/sofiane-boufal.html) | Lille | 51 | 9 | 3.8 | +1.0 (-0.8 to +3.5) | 77% |
+| 9 | [Sergio Leonel Agüero del Castillo](reports/players/sergio-leonel-aguero-del-castillo.html) | Manchester City | 113 | 20 | 13.9 | +1.3 (-0.9 to +4.2) | 80% |
+| 10 | [Ousmane Dembélé](reports/players/ousmane-dembele.html) | Rennes | 55 | 11 | 5.8 | +1.2 (-0.9 to +4.0) | 78% |
+<!-- FINISHERS:END -->
+
+![Raw finishing records against the model's estimates](reports/shrinkage.png)
+
+Each dot is a player. The horizontal axis is the raw record, which treats every goal above
+expectation as skill. The vertical axis is the model's estimate. If the model believed every raw
+record, the dots would lie on the diagonal. Instead the cloud is nearly flat: partial pooling pulls
+every record toward average, and records built on few shots are pulled hardest.
+
+### Scout reports
+
+[`reports/players/index.html`](reports/players/index.html) links one page for each of the best and
+worst finishers. Each page has three plain-English sentences, the estimate with its range, a shot
+map and the numbers behind them. The pages are self-contained HTML files with the charts embedded.
+GitHub shows them as source code, so download the folder and open `index.html` in a browser.
+
+## Reproduce
+
+Requires Python 3.11. From the project folder:
+
+```
+python -m venv .venv
+.venv\Scripts\activate             # Windows; on macOS or Linux: source .venv/bin/activate
+pip install -r requirements.txt
+
+python -m src.ingest --leagues all   # downloads match events into data/raw (skips files already there)
+python -m src.features               # features table and the train/test split
+python -m src.baseline               # logistic regression, test-set predictions
+python -m src.model                  # both Bayesian fits, diagnostics
+python -m src.evaluate               # metrics, calibration plot, DATA and METRICS blocks above
+python -m src.report                 # finishing estimates, shrinkage plot, scout pages, FINISHERS block
+python -m pytest                     # tests
+```
+
+The scripts run in this order, and each one reads what the one before it wrote.
+`src.model` runs its chains in parallel on the CPU. PyTensor, which PyMC uses, prints a one-line
+"g++ not available" warning on import. It is harmless, because NumPyro compiles the model through JAX.
+
+## Project layout
+
+```
+src/
+  common.py      paths, league list, DuckDB connection, README block writer
+  ingest.py      download and cache events; matches, shots and key-passes tables
+  features.py    shot geometry and categories; features table
+  pitch.py       half-pitch drawing shared by the notebook and the shot maps
+  design.py      match-level split, standardisation, one-hot design matrix
+  baseline.py    logistic regression baseline
+  model.py       Bayesian model, sampling, posterior xG, diagnostics
+  evaluate.py    log loss, Brier score, calibration, metrics report
+  report.py      finishing estimates, shrinkage plot, scout pages
+tests/           one test file per module
+notebooks/eda.ipynb   goal rates by distance, angle, body part and assist type; shot heatmap
+reports/         every generated table, figure and page
+NOTES.md         milestone notes: worked examples by hand and interview questions
+PLAN.md          the plan the project was built to
+```
+
+## Limitations
+
+- **One season.** Finishing skill is estimated from a single season, which is why the intervals are
+  wide. Several seasons per player would separate skill from luck much better.
+- **Survivorship in who gets to shoot.** Players reach the shot threshold because coaches keep
+  picking them, and a player who finishes badly may lose minutes before taking many shots. The
+  players in the table are not a random sample, and the model treats every player's skill as drawn
+  from the same distribution whatever their shot volume. In this data, players who take more shots
+  finish slightly better.
+- **No defender or goalkeeper positions.** StatsBomb's freeze frames record them, and StatsBomb's own
+  xG uses them; this model does not, which is likely part of why StatsBomb's xG scores better. A
+  shot that looks easy from its location may have had defenders in the way.
+- **No pass height.** A lofted through ball and one along the ground count as the same feature,
+  although in this data they convert at different rates.
+- **One skill per player.** The same θ applies to shots with the feet and headers, so a striker who
+  is a strong header of the ball but an average finisher with the feet gets one blended value.
+- **League differences are not modelled.** All four leagues share one intercept and one set of
+  coefficients. Differences in goalkeeping or defending between leagues can end up in the players' θ.
+- **Same-season test set.** The split by match tests how the model does on new matches, not on a new
+  season.
+- **"Average finisher" xG runs lower than the average shot's goal rate.** Better finishers take more
+  of the shots, so the population xG of an average finisher sits below the actual goal total. This
+  follows from the definition and is not a calibration error; `NOTES.md` (M4) splits the gap into its
+  causes.
+
+## More detail
+
+[`NOTES.md`](NOTES.md) walks through each milestone. It includes the shot-angle formula and one shot's
+xG worked by hand, the sampler problems and how they were fixed, the parameter-recovery test, and the
+shrinkage checked against the textbook formula.

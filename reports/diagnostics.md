@@ -8,8 +8,8 @@ and every player's z (theta = sigma · z is computed from them).
 
 | Fit | Players | Shots | Chains × draws | Max R-hat | Min bulk ESS | Min tail ESS | Divergences | Sampling time |
 |---|---|---|---|---|---|---|---|---|
-| train | 1763 | 29979 | 4 × 1000 | 1.0084 | 680 | 563 | 0 | 94 s |
-| full | 1800 | 37488 | 4 × 1000 | 1.0072 | 572 | 478 | 0 | 121 s |
+| train | 1763 | 29979 | 4 × 1000 | 1.0084 | 680 | 563 | 0 | 297 s |
+| full | 1800 | 37488 | 4 × 1000 | 1.0072 | 572 | 478 | 0 | 369 s |
 
 Rules of thumb: R-hat below 1.01 means the chains agree; bulk and tail ESS above 400
 mean enough effectively independent draws for means and 90% intervals; any divergence
