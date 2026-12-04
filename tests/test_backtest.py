@@ -5,7 +5,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from src.backtest import add_forecasts, carry_over, compare, season_halves
+from src.backtest import add_forecasts, carry_over, compare, forecast_bins, season_halves
 
 
 def test_each_league_splits_at_the_midpoint_of_its_own_fixtures():
@@ -50,3 +50,18 @@ def test_carry_over_recovers_a_known_share():
     x = rng.normal(size=50)
     t = pd.DataFrame({"x": x, "y": 0.3 * x, "shots_2": rng.integers(5, 50, size=50)})
     assert carry_over(t, "x", "y") == pytest.approx(0.3)
+
+
+def test_forecast_bins_pool_records_by_shots():
+    # Two groups by past record. Low: records -10 and -2 on 10 and 30 past shots, pooled
+    # (-100 - 60) / 40 = -4. High: +4 and +12 on 30 and 10 shots, pooled (120 + 120) / 40 = +6.
+    # Forecasts are pooled per 100 future shots: low raw 100 * (-2.4) / 40 = -6, high 100 * 8 / 100 = +8.
+    t = pd.DataFrame({"raw_per100_1": [-10.0, -2.0, 4.0, 12.0], "shots_1": [10, 30, 30, 10],
+                      "shots_2": [20, 20, 50, 50], "raw": [-2.0, -0.4, 2.0, 6.0],
+                      "model": [-0.2, -0.1, 0.3, 0.5], "actual": [1.0, -1.0, 2.0, 0.0]})
+    bins = forecast_bins(t, n_bins=2, n_boot=200)
+    assert bins["x"].tolist() == pytest.approx([-4.0, 6.0])
+    assert bins["raw"].tolist() == pytest.approx([-6.0, 8.0])
+    assert bins["model"].tolist() == pytest.approx([-0.75, 0.8])
+    assert bins["actual"].tolist() == pytest.approx([0.0, 2.0])
+    assert ((bins["low"] <= bins["actual"]) & (bins["actual"] <= bins["high"])).all()

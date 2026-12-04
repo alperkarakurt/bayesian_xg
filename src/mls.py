@@ -23,7 +23,7 @@ Steps, with TEST_SEASON = 2026 (every year below follows from it):
 
 Writes data/raw/asa/*.json (the download cache), the mls_player_seasons table,
 data/posterior_mls_*.nc, reports/mls.md, reports/mls_finishing_<TEST_SEASON>.csv,
-reports/mls_top15.png and the MLS block of README.md.
+reports/mls_backtest.png, reports/mls_top15.png and the MLS block of README.md.
 
 Usage:
     python -m src.mls              download on the first run, then fit, back-test and rank
@@ -45,7 +45,7 @@ import pandas as pd
 import pymc as pm
 import requests
 
-from src.backtest import carry_over, compare
+from src.backtest import N_BINS, carry_over, compare, draw_forecast_bins, forecast_bins
 from src.common import RAW_DIR, REPORTS_DIR, connect, write_readme_block
 from src.report import AXIS, BLUE, GRID, INK, INK_2, MIN_SHOTS, signed
 
@@ -236,6 +236,31 @@ def slope_interval(t, x, y, n_boot=N_BOOT, seed=SEED):
     return carry_over(t, x, y, weight="shots"), np.quantile(boots, 0.05), np.quantile(boots, 0.95)
 
 
+def plot_backtest(regulars, path):
+    """The back-test as a chart, with the players grouped by last season's record (left) and career record (right)."""
+    panels = [
+        ("raw_last_per100", "shots_last", "raw_last", "last season",
+         f"Grouped by last season's record ({TEST_SEASON - 1})", f"{TEST_SEASON - 1} record"),
+        ("raw_career_per100", "shots_career", "raw_career", "career",
+         f"Grouped by career record (2013-{TEST_SEASON - 1})", f"career record, 2013-{TEST_SEASON - 1}"),
+    ]
+    fig, axes = plt.subplots(1, 2, figsize=(11, 5), sharey=True)
+    for ax, (x, past_shots, raw, end_label, title, xlabel) in zip(axes, panels):
+        bins = forecast_bins(regulars, x=x, past_shots=past_shots, raw=raw, future_shots="shots")
+        draw_forecast_bins(ax, bins, "Forecast: the record carries over", raw_end_label=end_label)
+        ax.set_title(title, loc="left", fontsize=10, color=INK)
+        ax.set_xlabel(f"{xlabel}: (goals − xG) per 100 shots, {N_BINS} equal groups")
+        ax.tick_params(axis="y", labelleft=True)
+    axes[0].set_ylabel(f"{TEST_SEASON}: goals above xG per 100 shots")
+    axes[0].legend(loc="upper left", frameon=False, fontsize=8.5, labelcolor=INK_2)
+    fig.suptitle(f"Does MLS finishing carry over to the next season?\n{len(regulars)} returning players with "
+                 f"at least {MIN_SHOTS} shots in {TEST_SEASON}; forecasts from the 2013-{TEST_SEASON - 1} fit",
+                 x=0.06, ha="left", fontsize=11, fontweight="bold", color=INK)
+    fig.tight_layout()
+    fig.savefig(path, dpi=150, bbox_inches="tight")
+    plt.close(fig)
+
+
 # ---------- watch list ----------
 
 def watch_list(seasons, idata, season=TEST_SEASON, min_shots=MIN_SHOTS):
@@ -341,10 +366,13 @@ def main():
     carry_career = slope_interval(regulars, "raw_career_per100", "actual_per100")
     carry_last = slope_interval(regulars, "raw_last_per100", "actual_per100")
     model_carry = carry_over(regulars, "raw_career_per100", "model_per100", weight="shots")
+    group_actual = 100 * regulars["actual"].sum() / regulars["shots"].sum()
+    group_model = 100 * regulars["model"].sum() / regulars["shots"].sum()
+    REPORTS_DIR.mkdir(exist_ok=True)
+    plot_backtest(regulars, REPORTS_DIR / "mls_backtest.png")
 
     # Watch list
     ranked = watch_list(seasons, idata_all)
-    REPORTS_DIR.mkdir(exist_ok=True)
     plot_watch_list(ranked, REPORTS_DIR / "mls_top15.png")
     cols = ["rank", "player_id", "player_name", "team", "position", "shots", "goals", "xgoals", "shots_career",
             "goals_career", "expected_career", "raw_career_per100", "theta_mean", "theta_5", "theta_95", "odds_x",
@@ -373,7 +401,9 @@ to {np.quantile(sig_all, 0.95):.3f}.
 
 Of a returning regular's career record above xG, a share of **{carry_career[0]:.2f}** showed up in {TEST_SEASON}
 (90% interval {carry_career[1]:.2f} to {carry_career[2]:.2f}); of last season's record alone, {carry_last[0]:.2f}
-({carry_last[1]:.2f} to {carry_last[2]:.2f}). The model's forecasts assumed {model_carry:.2f}.
+({carry_last[1]:.2f} to {carry_last[2]:.2f}). The model's forecasts assumed {model_carry:.2f}. As a group, these
+regulars scored {group_actual:+.1f} goals per 100 shots more than an average {TEST_SEASON} finisher would have from the
+same chances; the model forecast {group_model:+.1f}.
 
 **Watch list for {TEST_SEASON + 1}** (fitted on 2013-{TEST_SEASON}; {len(ranked)} players with at least {MIN_SHOTS} non-penalty shots
 in {TEST_SEASON}; {excludes_zero} of them have a 90% interval for θ above zero):
@@ -387,6 +417,15 @@ Data: [American Soccer Analysis](https://app.americansocceranalysis.com) (CC BY-
 `reports/{CSV_PATH.name}` are derived from it and shared under the same licence.
 
 {headline}
+
+## Back-test chart
+
+![Back-test](mls_backtest.png)
+
+The returning regulars are cut into {N_BINS} equal groups by their past record: last season's on the left, the whole
+career's on the right. Orange is the forecast if that record carries over, blue is the model's forecast, and black is
+what happened in {TEST_SEASON}, with a 90% range from resampling players. If finishing carried over, the black
+diamonds would climb with the orange line.
 
 ## Top {TOP_N}
 
@@ -424,7 +463,7 @@ method, so the test compares only how well each method predicts which players fi
     print(f"carry-over career {carry_career}, last {carry_last}, model {model_carry:.3f}")
     print(ranked.head(TOP_N)[["rank", "player_name", "team", "shots_career", "odds_x", "odds_5", "odds_95", "p_better", "per100_mean"]]
           .round(3).to_string(index=False))
-    print(f"wrote reports/mls.md, reports/{CSV_PATH.name}, reports/mls_top15.png and the MLS block of README.md")
+    print(f"wrote reports/mls.md, reports/{CSV_PATH.name}, reports/mls_backtest.png, reports/mls_top15.png and the MLS block of README.md")
 
 
 if __name__ == "__main__":

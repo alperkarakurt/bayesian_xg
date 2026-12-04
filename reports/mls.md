@@ -21,7 +21,9 @@ to 0.107.
 
 Of a returning regular's career record above xG, a share of **-0.03** showed up in 2026
 (90% interval -0.11 to 0.07); of last season's record alone, -0.03
-(-0.11 to 0.06). The model's forecasts assumed 0.02.
+(-0.11 to 0.06). The model's forecasts assumed 0.02. As a group, these
+regulars scored +0.9 goals per 100 shots more than an average 2026 finisher would have from the
+same chances; the model forecast +0.1.
 
 **Watch list for 2027** (fitted on 2013-2026; 142 players with at least 30 non-penalty shots
 in 2026; 0 of them have a 90% interval for θ above zero):
@@ -33,6 +35,15 @@ in 2026; 0 of them have a 90% interval for θ above zero):
 | 3 | Dejan Joveljic | Sporting Kansas City / Seattle Sounders FC | 308 | 63 | 48.3 | +4.8 | ×1.07 (×0.96 to ×1.22) | +0.8 | 82% | 76 |
 | 4 | Christian Ramírez | Austin FC | 327 | 68 | 55.3 | +3.9 | ×1.06 (×0.95 to ×1.20) | +0.8 | 78% | 35 |
 | 5 | Facundo Torres | Austin FC | 234 | 35 | 24.2 | +4.6 | ×1.05 (×0.94 to ×1.20) | +0.5 | 75% | 41 |
+
+## Back-test chart
+
+![Back-test](mls_backtest.png)
+
+The returning regulars are cut into 5 equal groups by their past record: last season's on the left, the whole
+career's on the right. Orange is the forecast if that record carries over, blue is the model's forecast, and black is
+what happened in 2026, with a 90% range from resampling players. If finishing carried over, the black
+diamonds would climb with the orange line.
 
 ## Top 15
 

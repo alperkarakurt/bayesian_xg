@@ -158,46 +158,62 @@ def carry_over_interval(t, n_boot=N_BOOT, seed=SEED):
 
 # ---------- figure ----------
 
-def pooled_per100(df, column):
-    return 100 * df[column].sum() / df["shots_2"].sum()
+def pooled_per100(df, column, shots="shots_2"):
+    """Goals per 100 forecast-period shots, pooled over a group of players."""
+    return 100 * df[column].sum() / df[shots].sum()
 
 
-def plot_backtest(t, path, n_bins=N_BINS, n_boot=N_BOOT, seed=SEED):
-    """Players binned by first-half record: what each method predicted for the second half, and what happened."""
+def forecast_bins(t, x="raw_per100_1", past_shots="shots_1", raw="raw", future_shots="shots_2",
+                  n_bins=N_BINS, n_boot=N_BOOT, seed=SEED):
+    """Players cut into equal groups by their past record x: each group's pooled forecasts and outcome.
+
+    x is the group's past record pooled over its past shots; raw, model and actual are per 100
+    forecast-period shots; low and high are a 90% bootstrap range for actual, resampling players.
+    """
     rng = np.random.default_rng(seed)
-    t = t.assign(bin=pd.qcut(t["raw_per100_1"].rank(method="first"), n_bins, labels=False))
+    t = t.assign(bin=pd.qcut(t[x].rank(method="first"), n_bins, labels=False))
     rows = []
     for _, b in t.groupby("bin"):
-        boots = [pooled_per100(b.iloc[rng.integers(0, len(b), len(b))], "actual") for _ in range(n_boot)]
-        rows.append({"x": (b["raw_per100_1"] * b["shots_1"]).sum() / b["shots_1"].sum(),  # pooled first-half record
-                     "raw": pooled_per100(b, "raw"), "model": pooled_per100(b, "model"),
-                     "actual": pooled_per100(b, "actual"),
+        boots = [pooled_per100(b.iloc[rng.integers(0, len(b), len(b))], "actual", future_shots)
+                 for _ in range(n_boot)]
+        rows.append({"x": (b[x] * b[past_shots]).sum() / b[past_shots].sum(),  # pooled past record
+                     "raw": pooled_per100(b, raw, future_shots), "model": pooled_per100(b, "model", future_shots),
+                     "actual": pooled_per100(b, "actual", future_shots),
                      "low": np.quantile(boots, 0.05), "high": np.quantile(boots, 0.95)})
-    bins = pd.DataFrame(rows)
+    return pd.DataFrame(rows)
 
-    fig, ax = plt.subplots(figsize=(7.4, 5.2))
+
+def draw_forecast_bins(ax, bins, raw_label, raw_end_label="raw record"):
+    """Orange: the past record carried over. Blue: the model. Black: what happened, with its 90% range."""
     ax.axhline(0, color=AXIS, lw=0.8, zorder=0)
     ax.plot(bins["x"], bins["raw"], color=ORANGE, lw=2, marker="s", ms=7, mec="white", mew=1.5, zorder=3,
-            label="Forecast: first-half record carries over")
+            label=raw_label)
     ax.plot(bins["x"], bins["model"], color=BLUE, lw=2, marker="o", ms=7, mec="white", mew=1.5, zorder=4,
             label="Forecast: model's shrunk estimate")
     ax.errorbar(bins["x"], bins["actual"], yerr=[bins["actual"] - bins["low"], bins["high"] - bins["actual"]],
                 fmt="D", color=INK, ms=6, mec="white", mew=1.2, elinewidth=1.2, capsize=3, zorder=5,
                 label="What happened (90% range)")
-    for label, col, dy in [("raw record", "raw", 10), ("model", "model", -12)]:
+    for label, col, dy in [(raw_end_label, "raw", 10), ("model", "model", -12)]:
         last = bins.iloc[-1]
         ax.annotate(label, (last["x"], last[col]), xytext=(8, dy), textcoords="offset points",
                     va="center", fontsize=9, color=INK)
+    ax.grid(color=GRID, lw=0.8)
+    ax.set_axisbelow(True)
+    for side in ["top", "right"]:
+        ax.spines[side].set_visible(False)
+
+
+def plot_backtest(t, path, n_bins=N_BINS, n_boot=N_BOOT, seed=SEED):
+    """Players binned by first-half record: what each method predicted for the second half, and what happened."""
+    bins = forecast_bins(t, n_bins=n_bins, n_boot=n_boot, seed=seed)
+    fig, ax = plt.subplots(figsize=(7.4, 5.2))
+    draw_forecast_bins(ax, bins, "Forecast: first-half record carries over")
     ax.set_xlabel(f"first-half record: (goals − xG) per 100 shots, players binned into {n_bins} equal groups")
     ax.set_ylabel("second half: goals above xG per 100 shots")
     ax.set_title(f"Does first-half finishing carry into the second half?\n"
                  f"{len(t)} players with at least {MIN_SHOTS} first-half shots, 2015/16",
                  loc="left", fontsize=11, fontweight="bold", color=INK)
     ax.legend(loc="upper left", frameon=False, fontsize=8.5, labelcolor=INK_2)
-    ax.grid(color=GRID, lw=0.8)
-    ax.set_axisbelow(True)
-    for side in ["top", "right"]:
-        ax.spines[side].set_visible(False)
     fig.savefig(path, dpi=150, bbox_inches="tight")
     plt.close(fig)
     return bins

@@ -198,7 +198,9 @@ to 0.107.
 
 Of a returning regular's career record above xG, a share of **-0.03** showed up in 2026
 (90% interval -0.11 to 0.07); of last season's record alone, -0.03
-(-0.11 to 0.06). The model's forecasts assumed 0.02.
+(-0.11 to 0.06). The model's forecasts assumed 0.02. As a group, these
+regulars scored +0.9 goals per 100 shots more than an average 2026 finisher would have from the
+same chances; the model forecast +0.1.
 
 **Watch list for 2027** (fitted on 2013-2026; 142 players with at least 30 non-penalty shots
 in 2026; 0 of them have a 90% interval for θ above zero):
@@ -212,15 +214,23 @@ in 2026; 0 of them have a 90% interval for θ above zero):
 | 5 | Facundo Torres | Austin FC | 234 | 35 | 24.2 | +4.6 | ×1.05 (×0.94 to ×1.20) | +0.5 | 75% | 41 |
 <!-- MLS:END -->
 
-![Top MLS finishers by the model](reports/mls_top15.png)
+![MLS back-test: past finishing records against the next season](reports/mls_backtest.png)
 
 The back-test is the main result. In MLS, neither last season's finishing record nor a whole career's
 predicted the following season: forecasting from either did far worse than assuming everyone is
-average. The model, which pulls almost every record back to average, did as well as that assumption,
-and no better by a margin the data can confirm. The watch list is the model's best guess at who converts
-best, but the gaps between its top players are small and none is confidently better than average. One
-caveat: ASA's xG ran high in the two latest seasons. The correction per season fixes the overall level,
-but not any change in how ASA's model values different kinds of shots.
+average. In the chart, the forecasts from past records (orange) climb steeply, but what happened
+(black) stays roughly flat and close to the model's forecast (blue). The model, which pulls almost every
+record back to average, did as well as assuming everyone is average, and no better by a margin the data
+can confirm. One thing it missed: as a group, the regular shooters finished a little above the
+league-wide average, while the model forecast them close to it. A prior that pools players by position or
+shot volume, rather than all together, might pick that up.
+
+![Top MLS finishers by the model](reports/mls_top15.png)
+
+The watch list is the model's best guess at who converts best, but the gaps between its top players are
+small and none is confidently better than average. One caveat: ASA's xG ran high in the two latest
+seasons. The correction per season fixes the overall level, but not any change in how ASA's model values
+different kinds of shots.
 
 The [full ranking](reports/mls_finishing_2026.csv) is a CSV file, and the details,
 including the back-test for every returning player, in [reports/mls.md](reports/mls.md). MLS data:
