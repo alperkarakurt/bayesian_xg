@@ -1,17 +1,35 @@
 """Fit the scikit-learn logistic regression baseline and store its test predictions.
 
+Fitted twice: on every feature, and on the M3 features only (without the M7
+freeze-frame, pass-height and distance-shape columns), so the metrics table
+shows what the M7 features add.
+
 Usage:
-    python -m src.baseline
+    python -m src.baseline                 fit both, store test predictions
+    python -m src.baseline --feature-cv    only print the cross-validation behind the M7 features
 """
+
+import argparse
 
 import numpy as np
 import pandas as pd
 from sklearn.linear_model import LogisticRegression
+from sklearn.model_selection import GroupKFold
 
 from src.common import connect, save_test_predictions
-from src.design import model_inputs
+from src.design import M7_COLUMNS, model_inputs
 
 MODEL_NAME = "Baseline"
+M3_MODEL_NAME = "Baseline, M3 features"
+
+# The M7 additions in groups, for the drop-one-group cross-validation.
+FEATURE_GROUPS = {
+    "log distance": ["log_distance"],
+    "header x distance": ["head_x_distance"],
+    "pass height": ["pass_high", "pass_low"],
+    "defenders in the cone": ["any_defender_in_cone", "defenders_in_cone"],
+    "goalkeeper": ["keeper_distance", "keeper_missing"],
+}
 
 
 def fit_baseline(X, y):
@@ -28,7 +46,41 @@ def coefficient_table(model, columns):
     return pd.DataFrame({"log_odds": coefs, "odds_ratio": np.exp(coefs)})
 
 
+def cv_log_loss(X, y, matches, n_splits=5):
+    """Mean log loss over grouped folds: each fold holds out whole matches, as the train/test split does."""
+    losses = []
+    for fit_rows, held_out in GroupKFold(n_splits=n_splits).split(X, y, groups=matches):
+        model = fit_baseline(X.iloc[fit_rows], y[fit_rows])
+        p = np.clip(model.predict_proba(X.iloc[held_out])[:, 1], 1e-15, 1 - 1e-15)
+        losses.append(-np.mean(y[held_out] * np.log(p) + (1 - y[held_out]) * np.log(1 - p)))
+    return float(np.mean(losses))
+
+
+def feature_cv(shots, X):
+    """Cross-validated log loss on the training matches only: M3 features, all, and all minus each M7 group.
+
+    The test set is not used, so choosing features this way leaves it a fair final check.
+    """
+    train = (shots["split"] == "train").to_numpy()
+    Xt, y, matches = X[train].reset_index(drop=True), shots.loc[train, "is_goal"].to_numpy(), shots.loc[train, "match_id"]
+    rows = [("M3 features only", cv_log_loss(Xt.drop(columns=M7_COLUMNS), y, matches)),
+            ("all features", cv_log_loss(Xt, y, matches))]
+    rows += [(f"all minus {name}", cv_log_loss(Xt.drop(columns=cols), y, matches)) for name, cols in FEATURE_GROUPS.items()]
+    return pd.DataFrame(rows, columns=["features", "cv_log_loss"])
+
+
 def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--feature-cv", action="store_true", help="only print the feature cross-validation")
+    args = parser.parse_args()
+    if args.feature_cv:
+        con = connect(read_only=True)
+        shots, X, _ = model_inputs(con)
+        con.close()
+        print("5-fold cross-validation on the training matches (folds hold out whole matches):")
+        print(feature_cv(shots, X).to_string(index=False, float_format="%.5f"))
+        return
+
     con = connect()
     shots, X, scaling = model_inputs(con)
     train = (shots["split"] == "train").to_numpy()
@@ -36,6 +88,10 @@ def main():
     model = fit_baseline(X[train], shots.loc[train, "is_goal"])
     p_test = model.predict_proba(X[~train])[:, 1]
     save_test_predictions(con, shots.loc[~train, "shot_id"], MODEL_NAME, p_test)
+
+    X_m3 = X.drop(columns=M7_COLUMNS)
+    model_m3 = fit_baseline(X_m3[train], shots.loc[train, "is_goal"])
+    save_test_predictions(con, shots.loc[~train, "shot_id"], M3_MODEL_NAME, model_m3.predict_proba(X_m3[~train])[:, 1])
     con.close()
 
     print(f"trained on {train.sum()} shots, predicted {(~train).sum()} test shots")

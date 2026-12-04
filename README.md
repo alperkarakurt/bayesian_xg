@@ -44,13 +44,17 @@ stored in a local DuckDB file.
 ## Method
 
 1. **Features** for every non-penalty shot:
-   - distance to the centre of the goal, and the angle the goal mouth makes from the shot location
-   - body part (foot, head, other)
+   - distance to the centre of the goal (and its log), and the angle the goal mouth makes from the shot
+     location
+   - body part (foot, head, other), and a header × distance term
    - first-time, under pressure, direct free kick
    - play pattern (regular play, corner, counter and so on)
-   - the type of the assisting pass: cross, through ball, cutback, other pass, or none.
+   - the type of the assisting pass (cross, through ball, cutback, other pass, or none) and its height
+   - from StatsBomb's freeze frame, the snapshot of player positions at the moment of the shot: how
+     many defenders stand inside the triangle between the ball and the posts, and how far the
+     goalkeeper is off the goal line (with a flag for the few shots with no keeper in the picture).
 2. **Split by match**, not by shot, so no match has shots in both the training and the test set.
-   Distance and angle are standardised with training-set means and SDs only.
+   Continuous features are standardised with training-set means and SDs only.
 3. **Baseline:** an unpenalised logistic regression on the same features.
 4. **Bayesian model (PyMC, sampled with NumPyro's NUTS):**
 
@@ -85,9 +89,10 @@ No match has shots in both sets.
 | Model | Log loss | Brier score | Predicted goals | Actual goals |
 |---|---|---|---|---|
 | Constant rate (training goal rate for every shot) | 0.3020 | 0.0816 | 725.4 ± 25.6 | 673 |
-| Baseline (logistic regression) | 0.2516 | 0.0708 | 709.8 ± 23.4 | 673 |
+| Baseline, without the M7 features (logistic regression) | 0.2516 | 0.0708 | 709.8 ± 23.4 | 673 |
+| Baseline (logistic regression) | 0.2445 | 0.0689 | 708.6 ± 23.2 | 673 |
 | StatsBomb xG | 0.2386 | 0.0669 | 673.0 ± 22.5 | 673 |
-| Bayesian, population xG (θ = 0) | 0.2515 | 0.0708 | 697.2 ± 23.2 | 673 |
+| Bayesian, population xG (θ = 0) | 0.2442 | 0.0689 | 701.3 ± 23.0 | 673 |
 
 Lower log loss and Brier score are better. Predicted goals is the sum of a model's
 probabilities over the test shots, ± one standard deviation of the actual total if the
@@ -98,24 +103,26 @@ and actual goals is ordinary chance; a much larger gap means the model is miscal
 ![Calibration curves on the test set](reports/calibration.png)
 
 <!-- DIAGNOSTICS:START -->
-Sampler check (NUTS, 4 chains × 1000 draws, target_accept 0.95): train fit: max R-hat 1.0084, min bulk/tail ESS 680/563, 0 divergences; full fit: max R-hat 1.0072, min bulk/tail ESS 572/478, 0 divergences.
+Sampler check (NUTS, 4 chains × 2000 draws, target_accept 0.95): train fit: max R-hat 1.0055, min bulk/tail ESS 863/709, 0 divergences; full fit: max R-hat 1.0037, min bulk/tail ESS 903/1139, 0 divergences.
 <!-- DIAGNOSTICS:END -->
 Details are in [reports/diagnostics.md](reports/diagnostics.md).
 
-The Bayesian model and the baseline score almost the same as xG models: they share their features,
-and the priors are weak next to this much data. The Bayesian model's value is the player term and
-the intervals around every estimate. StatsBomb's xG scores better than both. It uses information
-this model doesn't have, such as where the defenders and the goalkeeper were (see Limitations).
+The two baseline rows show what the freeze-frame features, pass height and the distance terms add:
+the same logistic regression without them scores clearly worse. The Bayesian model and the baseline
+score almost the same as xG models: they share their features, and the priors are weak next to this
+much data. The Bayesian model's value is the player term and the intervals around every estimate.
+StatsBomb's xG still scores best. It uses more of the freeze frame than these two summaries, and it
+may have been trained on these seasons (see Limitations).
 
 ### Who finishes better than their chances?
 
 <!-- FINISHERS:START -->
-- **Spread of finishing skill between players (σ, log-odds):** 0.160, 90% interval
-  0.069 to 0.233. A finisher one SD better than average turns a 10% chance into 11.5%.
+- **Spread of finishing skill between players (σ, log-odds):** 0.119, 90% interval
+  0.019 to 0.201. A finisher one SD better than average turns a 10% chance into 11.1%.
 - **428 players** have at least 30 non-penalty shots. Their raw records (goals minus xG per
-  100 shots) have an SD of 4.05; the model's estimates, 0.46.
+  100 shots) have an SD of 3.91; the model's estimates, 0.28.
 - **Players whose 90% range for goals above average excludes zero:** 0 of 428.
-- **At least 90% likely to be better than average:** 4.
+- **At least 90% likely to be better than average:** 0.
   **At least 90% likely to be worse:** 0.
 
 Top 10 by the model's estimate of finishing skill. "Average finisher" is the goals an average
@@ -124,18 +131,18 @@ finisher would score from the same shots; "per 100 shots" is the estimated goals
 
 | Rank | Player | Team | Shots | Goals | Average finisher | Per 100 shots | Chance better |
 |---|---|---|---|---|---|---|---|
-| 1 | [Zlatan Ibrahimović](reports/players/zlatan-ibrahimovic.html) | Paris Saint-Germain | 142 | 31 | 17.5 | +2.6 (0.0 to +5.9) | 95% |
-| 2 | [Gareth Bale](reports/players/gareth-bale.html) | Real Madrid | 81 | 19 | 8.8 | +2.1 (-0.2 to +5.3) | 91% |
-| 3 | [Luis Suárez](reports/players/luis-suarez.html) | Barcelona | 134 | 37 | 25.2 | +2.8 (-0.2 to +6.6) | 92% |
-| 4 | [Gonzalo Higuaín](reports/players/gonzalo-higuain.html) | Napoli | 179 | 33 | 22.0 | +2.0 (-0.3 to +4.9) | 91% |
-| 5 | [Antoine Griezmann](reports/players/antoine-griezmann.html) | Atlético Madrid | 90 | 21 | 12.6 | +1.9 (-0.7 to +5.4) | 86% |
-| 6 | [Hatem Ben Arfa](reports/players/hatem-ben-arfa.html) | OGC Nice | 87 | 12 | 5.8 | +0.9 (-0.6 to +2.9) | 80% |
-| 7 | [Mohamed Salah](reports/players/mohamed-salah.html) | AS Roma | 73 | 14 | 8.0 | +1.2 (-0.7 to +3.8) | 81% |
-| 8 | [Sofiane Boufal](reports/players/sofiane-boufal.html) | Lille | 51 | 9 | 3.8 | +1.0 (-0.8 to +3.5) | 77% |
-| 9 | [Sergio Agüero](reports/players/sergio-aguero.html) | Manchester City | 113 | 20 | 13.9 | +1.3 (-0.9 to +4.2) | 80% |
-| 10 | [Ousmane Dembélé](reports/players/ousmane-dembele.html) | Rennes | 55 | 11 | 5.8 | +1.2 (-0.9 to +4.0) | 78% |
+| 1 | [Zlatan Ibrahimović](reports/players/zlatan-ibrahimovic.html) | Paris Saint-Germain | 142 | 31 | 19.4 | +1.6 (-0.4 to +4.6) | 85% |
+| 2 | [Luis Suárez](reports/players/luis-suarez.html) | Barcelona | 134 | 37 | 25.3 | +1.8 (-0.4 to +5.3) | 86% |
+| 3 | [Gareth Bale](reports/players/gareth-bale.html) | Real Madrid | 81 | 19 | 9.5 | +1.3 (-0.4 to +4.1) | 83% |
+| 4 | [Gonzalo Higuaín](reports/players/gonzalo-higuain.html) | Napoli | 179 | 33 | 23.6 | +1.2 (-0.5 to +3.8) | 82% |
+| 5 | [Hatem Ben Arfa](reports/players/hatem-ben-arfa.html) | OGC Nice | 87 | 12 | 5.9 | +0.6 (-0.5 to +2.2) | 75% |
+| 6 | [Antoine Griezmann](reports/players/antoine-griezmann.html) | Atlético Madrid | 90 | 21 | 15.0 | +1.0 (-1.1 to +3.9) | 73% |
+| 7 | [Riyad Mahrez](reports/players/riyad-mahrez.html) | Leicester City | 81 | 13 | 7.4 | +0.7 (-0.7 to +2.7) | 73% |
+| 8 | [Mohamed Salah](reports/players/mohamed-salah.html) | AS Roma | 73 | 14 | 8.5 | +0.7 (-0.8 to +2.9) | 73% |
+| 9 | [Sofiane Boufal](reports/players/sofiane-boufal.html) | Lille | 51 | 9 | 3.9 | +0.6 (-0.7 to +2.5) | 71% |
+| 10 | [Mohamed Larbi](reports/players/mohamed-larbi.html) | Gazélec Ajaccio | 40 | 7 | 2.3 | +0.5 (-0.6 to +2.0) | 70% |
 
-The rank is by finishing skill θ, which does not depend on how good a player's chances are. Goals per 100 shots does: the same skill adds more goals to good chances than to poor ones. Luis Suárez ranks below Zlatan Ibrahimović and Gareth Bale but shows more per 100 shots, because Luis Suárez's chances were better: an average finisher would score 0.19 goals a shot from them (Zlatan Ibrahimović 0.12, Gareth Bale 0.11).
+The rank is by finishing skill θ, which does not depend on how good a player's chances are. Goals per 100 shots does: the same skill adds more goals to good chances than to poor ones. Luis Suárez ranks below Zlatan Ibrahimović but shows more per 100 shots, because Luis Suárez's chances were better: an average finisher would score 0.19 goals a shot from them (Zlatan Ibrahimović 0.14).
 <!-- FINISHERS:END -->
 
 ![Raw finishing records against the model's estimates](reports/shrinkage.png)
@@ -158,18 +165,18 @@ player will get.
 <!-- BACKTEST:START -->
 Fitted on the first half of 2015/16 only (758 matches,
 18,817 shots) and tested on the second half (759 matches,
-18,671 shots). First-half fit: max R-hat 1.0095, 0 divergences;
-σ 0.154 (90% interval 0.025 to 0.277).
+18,671 shots). First-half fit: max R-hat 1.0046, 0 divergences;
+σ 0.137 (90% interval 0.016 to 0.265).
 
 | Forecast of second-half goals above xG (132 players) | RMSE (goals) | MSE minus model's | 90% interval |
 |---|---|---|---|
-| Everyone finishes like an average finisher | 2.34 | +0.215 | -0.031 to +0.504 |
-| First-half record carries over (goals − xG per shot) | 2.53 | +1.151 | -0.123 to +2.326 |
-| Model's shrunk finishing estimate | 2.29 | — | — |
+| Everyone finishes like an average finisher | 2.23 | +0.125 | -0.099 to +0.374 |
+| First-half record carries over (goals − xG per shot) | 2.51 | +1.443 | +0.271 to +2.669 |
+| Model's shrunk finishing estimate | 2.20 | — | — |
 
 Players with at least 30 first-half shots. **Carry-over:** of a player's first-half over-performance
-(goals − xG per shot), a share of **0.22** showed up in the second half (90% interval 0.01 to
-0.42). The raw record assumes 1; the model's forecasts assumed 0.10.
+(goals − xG per shot), a share of **0.20** showed up in the second half (90% interval -0.02 to
+0.39). The raw record assumes 1; the model's forecasts assumed 0.09.
 <!-- BACKTEST:END -->
 
 ![First-half records against second-half results](reports/backtest.png)
@@ -341,11 +348,10 @@ PLAN.md          the plan the project was built to
   players in the table are not a random sample, and the model treats every player's skill as drawn
   from the same distribution whatever their shot volume. In this data, players who take more shots
   finish slightly better.
-- **No defender or goalkeeper positions.** StatsBomb's freeze frames record them, and StatsBomb's own
-  xG uses them; this model does not, which is likely part of why StatsBomb's xG scores better. A
-  shot that looks easy from its location may have had defenders in the way.
-- **No pass height.** A lofted through ball and one along the ground count as the same feature,
-  although in this data they convert at different rates.
+- **Only two summaries of the freeze frame.** The model counts defenders inside the triangle between
+  the ball and the posts, and measures how far the goalkeeper is off the line. It ignores the
+  keeper's sideways position, defenders just outside the triangle, and how close anyone is to the
+  shooter, all of which StatsBomb's own xG may use.
 - **One skill per player.** The same θ applies to shots with the feet and headers, so a striker who
   is a strong header of the ball but an average finisher with the feet gets one blended value.
 - **League differences are not modelled.** All four leagues share one intercept and one set of

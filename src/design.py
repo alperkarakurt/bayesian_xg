@@ -12,11 +12,25 @@ TRAIN_FRACTION = 0.8
 
 # Standardised with the training mean and SD, so a coefficient is the change in
 # log-odds for one SD more distance (or angle), and a Normal(0, 1) prior is sensible.
-CONTINUOUS = ["distance", "angle"]
+CONTINUOUS = ["distance", "log_distance", "angle", "keeper_distance"]
 
 # Already 0/1. Left as they are, so each coefficient reads as "the change in
 # log-odds when this is true".
-FLAGS = ["first_time", "under_pressure", "is_free_kick"]
+FLAGS = ["first_time", "under_pressure", "is_free_kick",
+         "pass_high", "pass_low", "any_defender_in_cone", "keeper_missing"]
+
+# Counts, left as they are: the coefficient is the change in log-odds per defender.
+COUNTS = ["defenders_in_cone"]
+
+# A header loses value with distance faster than a kick does. This column is
+# (standardised distance) for headers and 0 otherwise, so its coefficient is the
+# extra change in log-odds per SD of distance when the shot is a header.
+INTERACTIONS = {"head_x_distance": ("body_part=head", "distance")}
+
+# Columns added in M7. The baseline is also fitted without them, so the metrics
+# table shows what they add (src/baseline.py).
+M7_COLUMNS = ["log_distance", "keeper_distance", "pass_high", "pass_low", "any_defender_in_cone",
+              "keeper_missing", "defenders_in_cone", "head_x_distance"]
 
 # One-hot encoded, with one reference level per category that gets no column.
 # The reference is the most common level, so the intercept describes an
@@ -83,13 +97,18 @@ def design_matrix(shots, scaling):
     X = pd.DataFrame(index=shots.index)
     for col in CONTINUOUS:
         mean, sd = scaling[col]
-        X[col] = (shots[col] - mean) / sd
-    for col in FLAGS:
+        # A missing value (keeper_distance when no keeper is in the frame) gets the
+        # training mean, which is 0 once standardised; the keeper_missing flag
+        # carries the effect of the missing keeper instead.
+        X[col] = ((shots[col] - mean) / sd).fillna(0.0)
+    for col in FLAGS + COUNTS:
         X[col] = shots[col].astype(float)
     for col, reference in CATEGORIES.items():
         for level in sorted(shots[col].unique()):
             if level != reference:
                 X[f"{col}={level}"] = (shots[col] == level).astype(float)
+    for name, (a, b) in INTERACTIONS.items():
+        X[name] = X[a] * X[b]
     return X
 
 

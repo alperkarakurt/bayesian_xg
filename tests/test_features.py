@@ -1,12 +1,14 @@
 """Checks on the feature step. Hand calculations are in NOTES.md (M2)."""
 
+import json
 import math
 
 import pandas as pd
 import pytest
 
 from src.common import DB_PATH, connect
-from src.features import assist_type, body_part_group, merge_rare, shot_angle, shot_distance
+from src.features import (assist_type, body_part_group, freeze_frame_features, in_shot_cone, merge_rare,
+                          shot_angle, shot_distance)
 
 
 # ---------- geometry: three hand-checked locations ----------
@@ -38,6 +40,57 @@ def test_angle_is_symmetric_about_the_centre_line():
 def test_distance_to_goal_centre():
     # A 3-4-5 triangle: 6 forward and 8 across from (120, 40).
     assert shot_distance(114, 32) == pytest.approx(10.0)
+
+
+# ---------- freeze frame: the shot cone, checked by hand ----------
+# Ball at (108, 40), 12 units straight out. The cone narrows from the goal mouth
+# (y 36 to 44 at x = 120) to the ball, so at x = 114, halfway, it spans y 38 to 42.
+
+def test_cone_contains_points_on_the_line_to_goal():
+    assert in_shot_cone(114, 40, 108, 40)
+    assert in_shot_cone(119, 40, 108, 40)
+
+
+def test_cone_edge_at_halfway_is_two_units_either_side():
+    assert in_shot_cone(114, 41.9, 108, 40)
+    assert not in_shot_cone(114, 42.1, 108, 40)
+    assert in_shot_cone(114, 38.1, 108, 40)
+    assert not in_shot_cone(114, 37.9, 108, 40)
+
+
+def test_cone_excludes_players_behind_the_ball():
+    assert not in_shot_cone(106, 40, 108, 40)
+
+
+def test_cone_from_a_wide_angle():
+    # Ball at (114, 30). The line from the ball to the near post (120, 36) passes (117, 33):
+    # just inside that line is in the cone, and a point beside the ball is not.
+    assert in_shot_cone(117, 33.5, 114, 30)
+    assert not in_shot_cone(117, 32.5, 114, 30)
+    assert not in_shot_cone(114, 32, 114, 30)
+
+
+def frame_player(x, y, teammate=False, position="Center Back"):
+    return {"location": [x, y], "teammate": teammate, "position": {"name": position}}
+
+
+def test_freeze_frame_counts_opponents_in_the_cone_and_measures_the_keeper():
+    frame = json.dumps([
+        frame_player(114, 40),                            # opponent in the cone: counted
+        frame_player(112, 40.5),                          # opponent in the cone: counted
+        frame_player(114, 45),                            # opponent outside the cone
+        frame_player(115, 40, teammate=True),             # teammate in the cone: not a defender
+        frame_player(118.5, 40, position="Goalkeeper"),   # keeper: measured, not counted
+    ])
+    defenders, keeper = freeze_frame_features(frame, 108, 40)
+    assert defenders == 2
+    assert keeper == pytest.approx(1.5)
+
+
+def test_freeze_frame_without_a_keeper_gives_nan():
+    defenders, keeper = freeze_frame_features(json.dumps([frame_player(114, 40)]), 108, 40)
+    assert defenders == 1
+    assert math.isnan(keeper)
 
 
 # ---------- categories ----------

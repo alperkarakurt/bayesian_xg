@@ -8,6 +8,8 @@ Usage:
     python -m src.features
 """
 
+import json
+
 import numpy as np
 
 from src.common import connect
@@ -54,6 +56,43 @@ def shot_angle(x, y):
     cross = 2 * HALF_GOAL_WIDTH * dx
     dot = dx**2 + dy**2 - HALF_GOAL_WIDTH**2
     return np.degrees(np.arctan2(cross, dot))
+
+
+# ---------- freeze frame (M7) ----------
+
+LEFT_POST = (GOAL_X, GOAL_Y - HALF_GOAL_WIDTH)
+RIGHT_POST = (GOAL_X, GOAL_Y + HALF_GOAL_WIDTH)
+
+
+def in_shot_cone(px, py, x, y):
+    """True if (px, py) is inside, or on an edge of, the triangle from the ball at (x, y) to the two posts.
+
+    Walk round the triangle's three edges. For each edge from A to B, the cross product
+    (B - A) x (P - A) is positive if P is to the left of the edge and negative if to the
+    right. P is inside when it is on the same side of all three edges.
+    """
+    corners = [(x, y), LEFT_POST, RIGHT_POST]
+    sides = [(bx - ax) * (py - ay) - (by - ay) * (px - ax)
+             for (ax, ay), (bx, by) in zip(corners, corners[1:] + corners[:1])]
+    return all(v >= 0 for v in sides) or all(v <= 0 for v in sides)
+
+
+def freeze_frame_features(frame_json, x, y):
+    """(defenders in the shot cone, goalkeeper's distance from the goal line) for one shot.
+
+    Defenders are the shooting team's opponents other than the goalkeeper. The keeper's
+    distance is NaN when no opposing keeper is in the frame (32 shots, mostly open goals).
+    """
+    defenders, keeper = 0, np.nan
+    for p in json.loads(frame_json) if frame_json else []:
+        if p["teammate"]:
+            continue
+        px, py = p["location"][:2]
+        if p["position"]["name"] == "Goalkeeper":
+            keeper = GOAL_X - px
+        elif in_shot_cone(px, py, x, y):
+            defenders += 1
+    return defenders, keeper
 
 
 # ---------- labels ----------
@@ -110,7 +149,9 @@ def load_shots(con):
                s.key_pass_id IS NOT NULL AS assisted,
                coalesce(k.is_cross, false) AS is_cross,
                coalesce(k.is_through_ball, false) AS is_through_ball,
-               coalesce(k.is_cutback, false) AS is_cutback
+               coalesce(k.is_cutback, false) AS is_cutback,
+               k.height AS pass_height,
+               s.freeze_frame
         FROM shots s
         LEFT JOIN key_passes k ON s.key_pass_id = k.pass_id
         LEFT JOIN players p USING (player_id)
@@ -133,6 +174,10 @@ def build_features(shots):
     # x <= 120, so geometry uses x capped at 120. The raw x is kept as it is.
     x_on_pitch = shots["x"].clip(upper=GOAL_X)
     f["distance"] = shot_distance(x_on_pitch, shots["y"])
+    # The log lets each extra metre matter less the further out the shot is. Kept
+    # alongside distance, not instead of it: cross-validation on the training
+    # matches preferred both (NOTES.md, M7).
+    f["log_distance"] = np.log(f["distance"])
     f["angle"] = shot_angle(x_on_pitch, shots["y"])
     f["body_part"] = shots["body_part"].map(body_part_group)
     f["first_time"] = shots["first_time"].astype(int)
@@ -143,6 +188,17 @@ def build_features(shots):
         assist_type(*flags)
         for flags in zip(shots["assisted"], shots["is_cross"], shots["is_through_ball"], shots["is_cutback"])
     ]
+    # Pass height of the assist. Ground passes and unassisted shots get 0 on both
+    # flags; assist_type already separates the unassisted shots.
+    f["pass_high"] = (shots["pass_height"] == "High Pass").astype(int)
+    f["pass_low"] = (shots["pass_height"] == "Low Pass").astype(int)
+    frames = [freeze_frame_features(ff, x, y) for ff, x, y in zip(shots["freeze_frame"], x_on_pitch, shots["y"])]
+    f["defenders_in_cone"] = [d for d, _ in frames]
+    # Most of the drop in goal rate comes with the first defender (13.8% with an empty
+    # cone, 5.8% with one), so the model gets a flag for it as well as the count.
+    f["any_defender_in_cone"] = (f["defenders_in_cone"] > 0).astype(int)
+    f["keeper_distance"] = [k for _, k in frames]
+    f["keeper_missing"] = f["keeper_distance"].isna().astype(int)
     return f
 
 

@@ -42,7 +42,10 @@ from src.common import DATA_DIR, REPORTS_DIR, connect, save_test_predictions, wr
 from src.design import model_inputs  # noqa: E402
 
 MODEL_NAME = "Bayesian"
-CHAINS, TUNE, DRAWS = 4, 1000, 1000
+# Draws raised from 1,000 in M7. With the freeze-frame features, sigma's posterior sits
+# closer to zero, where NUTS moves slowly: 1,000 draws gave sigma a tail ESS of 288
+# (train fit) and an R-hat of 1.016 (first-half fit), against the 400 and 1.01 standard.
+CHAINS, TUNE, DRAWS = 4, 1000, 2000
 # Raised from PyMC's default of 0.8, which left 8 (train) and 5 (full) divergences,
 # all at the large-sigma end of the posterior. A higher target means smaller steps.
 TARGET_ACCEPT = 0.95

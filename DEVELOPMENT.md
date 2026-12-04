@@ -89,6 +89,8 @@ options, so `--help` would simply run them.
   `pl`, `laliga`, `seriea`, `ligue1`. The tables always hold exactly the leagues named in the last run.
   Files already in `data/raw/` are not downloaded again, so an interrupted download resumes where it stopped.
 - `src.ingest --summary` prints shots and goals per league from the existing database, without downloading.
+- `src.baseline --feature-cv` prints the cross-validation on the training matches that chose the M7 features
+  (freeze frame, pass height, distance terms), without fitting or storing anything.
 - `src.model --fit train` or `--fit full` runs one of the two fits instead of both.
 - `src.backtest --no-fit` and `src.mls --no-fit` rebuild their reports from the saved posteriors, without
   sampling again.
@@ -156,7 +158,7 @@ con.sql("""
 | `shots` | shot, as StatsBomb records it, penalties included |
 | `key_passes` | pass that led to a shot (cross, through ball, cut-back, height) |
 | `players` | player: the common name from the lineups (`player_nickname`), null if the full name is the one used |
-| `features` | non-penalty shot, with the model's inputs: distance, angle, body part, assist type and more. Its `player_name` is the common name; `shots` keeps StatsBomb's full name |
+| `features` | non-penalty shot, with the model's inputs: distance, angle, body part, assist type, pass height, defenders in the shot cone, goalkeeper distance and more. Its `player_name` is the common name; `shots` keeps StatsBomb's full name |
 | `split` | match, marked train or test |
 | `test_predictions` | test shot and model: the predicted probability of a goal |
 | `mls_player_seasons` | MLS player and season: non-penalty shots, goals and American Soccer Analysis xG |
