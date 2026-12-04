@@ -1,4 +1,4 @@
-"""MLS finishing skill from American Soccer Analysis season totals: model, back-test, 2027 watch list.
+"""MLS finishing skill from American Soccer Analysis season totals: model, back-test, next-season watch list.
 
 StatsBomb's open data has no full MLS seasons, so this step uses the free
 American Soccer Analysis (ASA) API: for each player and season, non-penalty
@@ -16,13 +16,13 @@ The model is the M4 model rebuilt for season totals instead of single shots:
 ASA does not publish single shots, so each player-season enters as one average
 chance (ASA xG / shots). That is an approximation (see NOTES, M9).
 
-Steps:
+Steps, with TEST_SEASON = 2026 (every year below follows from it):
     1. back-test: fit 2013-2025, forecast each returning player's 2026 goals above
        xG four ways (everyone average, last season's record, career record, model)
-    2. watch list: fit 2013-2026 and rank 2026 players by theta
+    2. watch list for 2027: fit 2013-2026 and rank 2026 players by theta
 
 Writes data/raw/asa/*.json (the download cache), the mls_player_seasons table,
-data/posterior_mls_*.nc, reports/mls.md, reports/mls_finishing_2026.csv,
+data/posterior_mls_*.nc, reports/mls.md, reports/mls_finishing_<TEST_SEASON>.csv,
 reports/mls_top15.png and the MLS block of README.md.
 
 Usage:
@@ -52,7 +52,8 @@ from src.report import AXIS, BLUE, GRID, INK, INK_2, MIN_SHOTS, signed
 ASA_URL = "https://app.americansocceranalysis.com/api/v1/mls"
 NON_PENALTY = "Regular,Fastbreak,Set piece,Corner,Free kick"  # every ASA shot pattern except Penalty
 ASA_DIR = RAW_DIR / "asa"
-TEST_SEASON = 2026
+TEST_SEASON = 2026  # the latest season: back-tested, then ranked for the season after
+CSV_PATH = REPORTS_DIR / f"mls_finishing_{TEST_SEASON}.csv"
 TOP_N, WATCH_N = 15, 5
 SEED, N_BOOT = 42, 2000
 SAMPLED = ("alpha", "sigma", "z")
@@ -64,8 +65,8 @@ MUTED_BLUE = "#9fc3ee"
 
 METHODS = {
     "average": "Everyone finishes like an average finisher",
-    "raw_last": "Last season's record carries over (2025)",
-    "raw_career": "Career record carries over (2013-2025)",
+    "raw_last": f"Last season's record carries over ({TEST_SEASON - 1})",
+    "raw_career": f"Career record carries over (2013-{TEST_SEASON - 1})",
     "model": "Model's shrunk finishing estimate",
 }
 
@@ -280,7 +281,7 @@ def plot_watch_list(ranked, path, n=TOP_N):
     ax.text(1, len(top) - 0.35, "average finisher", ha="center", va="bottom", fontsize=8, color=INK_2)
     ax.set_ylim(-0.7, len(top) + 0.4)
     ax.set_xlabel("odds of scoring a chance, compared with an average finisher (× , 90% range)")
-    ax.set_title(f"MLS finishers to watch in 2027: top {n} by the model\n"
+    ax.set_title(f"MLS finishers to watch in {TEST_SEASON + 1}: top {n} by the model\n"
                  f"players with at least {MIN_SHOTS} non-penalty shots in {TEST_SEASON}; whole MLS careers, 2013-{TEST_SEASON}",
                  loc="left", fontsize=10.5, fontweight="bold", color=INK)
     ax.grid(axis="x", color=GRID, lw=0.8)
@@ -325,10 +326,11 @@ def main():
     save_table(seasons)
     past = seasons[seasons["season"] < TEST_SEASON]
     load = lambda name: az.from_netcdf(posterior_path(name))  # noqa: E731
-    idata_bt = load("mls_to2025") if args.no_fit else fit(past, "mls_to2025")
-    idata_all = load("mls_to2026") if args.no_fit else fit(seasons, "mls_to2026")
-    diag = {name: diagnostics(i, SAMPLED) for name, i in [("2013-2025", idata_bt), ("2013-2026", idata_all)]}
-    for name, d in diag.items():
+    name_bt, name_all = f"mls_to{TEST_SEASON - 1}", f"mls_to{TEST_SEASON}"
+    idata_bt = load(name_bt) if args.no_fit else fit(past, name_bt)
+    idata_all = load(name_all) if args.no_fit else fit(seasons, name_all)
+    d_bt, d_all = diagnostics(idata_bt, SAMPLED), diagnostics(idata_all, SAMPLED)
+    for name, d in [(name_bt, d_bt), (name_all, d_all)]:
         print(f"[{name}] max R-hat {d['max_rhat']:.4f}, min ESS bulk {d['min_ess_bulk']:.0f} / tail "
               f"{d['min_ess_tail']:.0f}, divergences {d['divergences']}", flush=True)
 
@@ -347,7 +349,7 @@ def main():
     cols = ["rank", "player_id", "player_name", "team", "position", "shots", "goals", "xgoals", "shots_career",
             "goals_career", "expected_career", "raw_career_per100", "theta_mean", "theta_5", "theta_95", "odds_x",
             "odds_5", "odds_95", "per100_mean", "per100_5", "per100_95", "p_better"]
-    ranked[cols].to_csv(REPORTS_DIR / "mls_finishing_2026.csv", index=False, float_format="%.4f")
+    ranked[cols].to_csv(CSV_PATH, index=False, float_format="%.4f")
 
     # Summary numbers, all computed here
     sig_bt, sig_all = (i.posterior["sigma"].values.ravel() for i in (idata_bt, idata_all))
@@ -373,16 +375,16 @@ Of a returning regular's career record above xG, a share of **{carry_career[0]:.
 (90% interval {carry_career[1]:.2f} to {carry_career[2]:.2f}); of last season's record alone, {carry_last[0]:.2f}
 ({carry_last[1]:.2f} to {carry_last[2]:.2f}). The model's forecasts assumed {model_carry:.2f}.
 
-**Watch list for 2027** (fitted on 2013-{TEST_SEASON}; {len(ranked)} players with at least {MIN_SHOTS} non-penalty shots
+**Watch list for {TEST_SEASON + 1}** (fitted on 2013-{TEST_SEASON}; {len(ranked)} players with at least {MIN_SHOTS} non-penalty shots
 in {TEST_SEASON}; {excludes_zero} of them have a 90% interval for θ above zero):
 
 {ranking_markdown(ranked, WATCH_N)}"""
 
-    text = f"""# MLS: who converts best going into 2027?
+    text = f"""# MLS: who converts best going into {TEST_SEASON + 1}?
 
 Generated by `python -m src.mls`. Do not edit by hand.
 Data: [American Soccer Analysis](https://app.americansocceranalysis.com) (CC BY-SA 4.0). This report and
-`reports/mls_finishing_2026.csv` are derived from it and shared under the same licence.
+`reports/{CSV_PATH.name}` are derived from it and shared under the same licence.
 
 {headline}
 
@@ -406,8 +408,8 @@ method, so the test compares only how well each method predicts which players fi
 
 | Fit | Player-seasons | Max R-hat | Min bulk ESS | Min tail ESS | Divergences | σ (90% interval) |
 |---|---|---|---|---|---|---|
-| 2013-{TEST_SEASON - 1} | {len(past):,} | {diag['2013-2025']['max_rhat']:.4f} | {diag['2013-2025']['min_ess_bulk']:.0f} | {diag['2013-2025']['min_ess_tail']:.0f} | {diag['2013-2025']['divergences']} | {sig_bt.mean():.3f} ({np.quantile(sig_bt, 0.05):.3f} to {np.quantile(sig_bt, 0.95):.3f}) |
-| 2013-{TEST_SEASON} | {len(seasons):,} | {diag['2013-2026']['max_rhat']:.4f} | {diag['2013-2026']['min_ess_bulk']:.0f} | {diag['2013-2026']['min_ess_tail']:.0f} | {diag['2013-2026']['divergences']} | {sig_all.mean():.3f} ({np.quantile(sig_all, 0.05):.3f} to {np.quantile(sig_all, 0.95):.3f}) |
+| 2013-{TEST_SEASON - 1} | {len(past):,} | {d_bt['max_rhat']:.4f} | {d_bt['min_ess_bulk']:.0f} | {d_bt['min_ess_tail']:.0f} | {d_bt['divergences']} | {sig_bt.mean():.3f} ({np.quantile(sig_bt, 0.05):.3f} to {np.quantile(sig_bt, 0.95):.3f}) |
+| 2013-{TEST_SEASON} | {len(seasons):,} | {d_all['max_rhat']:.4f} | {d_all['min_ess_bulk']:.0f} | {d_all['min_ess_tail']:.0f} | {d_all['divergences']} | {sig_all.mean():.3f} ({np.quantile(sig_all, 0.05):.3f} to {np.quantile(sig_all, 0.95):.3f}) |
 
 ## ASA's xG against goals, by season
 
@@ -422,7 +424,7 @@ method, so the test compares only how well each method predicts which players fi
     print(f"carry-over career {carry_career}, last {carry_last}, model {model_carry:.3f}")
     print(ranked.head(TOP_N)[["rank", "player_name", "team", "shots_career", "odds_x", "odds_5", "odds_95", "p_better", "per100_mean"]]
           .round(3).to_string(index=False))
-    print("wrote reports/mls.md, reports/mls_finishing_2026.csv, reports/mls_top15.png and the MLS block of README.md")
+    print(f"wrote reports/mls.md, reports/{CSV_PATH.name}, reports/mls_top15.png and the MLS block of README.md")
 
 
 if __name__ == "__main__":

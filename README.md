@@ -257,6 +257,8 @@ python -m pytest                     # tests
 The scripts run in this order, and each one reads what the one before it wrote.
 `src.model` runs its chains in parallel on the CPU. PyTensor, which PyMC uses, prints a one-line
 "g++ not available" warning on import. It is harmless, because NumPyro compiles the model through JAX.
+[`DEVELOPMENT.md`](DEVELOPMENT.md) explains what each step reads and writes, its options, how to query the
+results, and how to change the code.
 
 ## Project layout
 
@@ -276,6 +278,7 @@ src/
 tests/           one test file per module
 notebooks/eda.ipynb   goal rates by distance, angle, body part and assist type; shot heatmap
 reports/         every generated table, figure and page
+DEVELOPMENT.md   how to run, use and change the code
 NOTES.md         milestone notes: worked examples by hand and interview questions
 PLAN.md          the plan the project was built to
 ```
