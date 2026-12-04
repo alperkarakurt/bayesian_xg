@@ -7,7 +7,7 @@ built DuckDB file and are skipped until `python -m src.ingest` has run.
 import pytest
 
 from src.common import DB_PATH, EXPECTED_MATCHES, connect
-from src.ingest import key_pass_row, shot_row
+from src.ingest import key_pass_row, player_rows, shot_row
 
 
 def make_shot_event(**shot_fields):
@@ -58,6 +58,14 @@ def test_through_ball_found_from_technique_alone():
     assert row["is_cross"] is False and row["is_cutback"] is False
 
 
+def test_player_rows_keep_the_nickname_or_none():
+    lineups = {"1": {"team_name": "A", "lineup": [
+        {"player_id": 7, "player_name": "Gareth Frank Bale", "player_nickname": "Gareth Bale"},
+        {"player_id": 8, "player_name": "Adil Rami", "player_nickname": None}]}}
+    assert player_rows(lineups) == [{"player_id": 7, "player_nickname": "Gareth Bale"},
+                                    {"player_id": 8, "player_nickname": None}]
+
+
 # ---------- checks on the built database ----------
 
 @pytest.fixture(scope="module")
@@ -92,3 +100,16 @@ def test_match_count_per_league(con):
     counts = dict(con.sql("SELECT league, count(*) FROM matches GROUP BY league").fetchall())
     for league, n in counts.items():
         assert n == EXPECTED_MATCHES[league], f"{league}: {n} matches, expected {EXPECTED_MATCHES[league]}"
+
+
+def test_every_shooter_has_exactly_one_players_row(con):
+    # One row per player means no player has two different nicknames across matches
+    # (a second row would duplicate that player's shots in the features join); no
+    # shooter missing means every shot gets a display name.
+    total, distinct = con.sql("SELECT count(*), count(DISTINCT player_id) FROM players").fetchall()[0]
+    missing = con.sql("""
+        SELECT count(DISTINCT s.player_id) FROM shots s
+        LEFT JOIN players p USING (player_id) WHERE p.player_id IS NULL
+    """).fetchall()[0][0]
+    assert total == distinct
+    assert missing == 0

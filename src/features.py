@@ -95,9 +95,15 @@ def merge_rare(labels, min_count, into):
 # ---------- build the table ----------
 
 def load_shots(con):
-    """Non-penalty shots joined to the pass that set them up (if any)."""
+    """Non-penalty shots joined to the pass that set them up (if any).
+
+    player_name is the name fans use: the lineups' nickname where StatsBomb gives
+    one ("Gareth Bale"), otherwise the event data's full name. The shots table
+    keeps StatsBomb's full name unchanged.
+    """
     return con.sql("""
-        SELECT s.shot_id, s.match_id, s.league, s.team, s.player_id, s.player_name,
+        SELECT s.shot_id, s.match_id, s.league, s.team, s.player_id,
+               coalesce(p.player_nickname, s.player_name) AS player_name,
                s.x, s.y, s.is_goal, s.statsbomb_xg,
                s.body_part, s.shot_type, s.play_pattern,
                s.first_time, s.under_pressure,
@@ -107,6 +113,7 @@ def load_shots(con):
                coalesce(k.is_cutback, false) AS is_cutback
         FROM shots s
         LEFT JOIN key_passes k ON s.key_pass_id = k.pass_id
+        LEFT JOIN players p USING (player_id)
         WHERE s.shot_type <> 'Penalty'
         ORDER BY s.match_id, s.shot_id
     """).df()
@@ -116,6 +123,9 @@ def build_features(shots):
     """One row per shot with the model inputs, the outcome and ids for reports."""
     f = shots[["shot_id", "match_id", "league", "team", "player_id", "player_name", "x", "y"]].copy()
     f["team"] = f["team"].replace(TEAM_ALIASES)
+    # Some StatsBomb names carry a doubled apostrophe ("Mamadou N''Diaye"), left over
+    # from escaping quotes in SQL. The nicknames fix most of them; this fixes the rest.
+    f["player_name"] = f["player_name"].str.replace("''", "'", regex=False)
     f["is_goal"] = shots["is_goal"].astype(int)
     f["statsbomb_xg"] = shots["statsbomb_xg"]
     # One shot, a goal straight from a corner kick, is logged at x = 120.2 on

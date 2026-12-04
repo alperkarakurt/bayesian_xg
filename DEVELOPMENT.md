@@ -70,8 +70,8 @@ this order the first time:
 
 | Step | Reads | Writes |
 |---|---|---|
-| `python -m src.ingest --leagues all` | StatsBomb Open Data (downloads) | `data/raw/`, tables `matches`, `shots`, `key_passes` |
-| `python -m src.features` | `shots`, `key_passes` | tables `features`, `split` (train/test by match) |
+| `python -m src.ingest --leagues all` | StatsBomb Open Data (downloads) | `data/raw/` (events), `data/raw/lineups/`, tables `matches`, `shots`, `key_passes`, `players` |
+| `python -m src.features` | `shots`, `key_passes`, `players` | tables `features`, `split` (train/test by match) |
 | `python -m src.baseline` | `features`, `split` | baseline test predictions in `test_predictions` |
 | `python -m src.model` | `features`, `split` | `data/posterior_train.nc`, `data/posterior_full.nc`, Bayesian test predictions, `reports/diagnostics.md` |
 | `python -m src.evaluate` | `test_predictions`, `features`, `split`, `matches`, `shots` | `reports/metrics.md`, `reports/calibration.png` |
@@ -155,7 +155,8 @@ con.sql("""
 | `matches` | match (league, date, teams, score) |
 | `shots` | shot, as StatsBomb records it, penalties included |
 | `key_passes` | pass that led to a shot (cross, through ball, cut-back, height) |
-| `features` | non-penalty shot, with the model's inputs: distance, angle, body part, assist type and more |
+| `players` | player: the common name from the lineups (`player_nickname`), null if the full name is the one used |
+| `features` | non-penalty shot, with the model's inputs: distance, angle, body part, assist type and more. Its `player_name` is the common name; `shots` keeps StatsBomb's full name |
 | `split` | match, marked train or test |
 | `test_predictions` | test shot and model: the predicted probability of a goal |
 | `mls_player_seasons` | MLS player and season: non-penalty shots, goals and American Soccer Analysis xG |
@@ -186,6 +187,8 @@ theta = theta_draws(az.from_netcdf("data/posterior_mls_to2026.nc"), [player_id])
 - **Minimum shots for a player to be reported.** `MIN_SHOTS` in `src/report.py`. The back-test and the MLS
   step use the same value. Rerun `src.report`, `src.backtest --no-fit` and `src.mls --no-fit`.
 - **Number of scout pages.** `N_PAGES` in `src/report.py` (that many best and that many worst finishers).
+- **Another club in the MLS sections.** `CLUB` in `src/mls.py` names the club in the README's summary and
+  club section; use the team name as American Soccer Analysis writes it. Rerun `src.mls --no-fit`.
 - **Move the MLS step to a new season.** Set `TEST_SEASON` in `src/mls.py` to the latest season and run
   `python -m src.mls --refresh`. Every year in the outputs follows from that one setting: the back-test fits
   every season before it and forecasts it, and the watch list ranks its players for the season after. Then
@@ -216,7 +219,7 @@ If you change the code, keep these, because the project's credibility rests on t
    | `DIAGNOSTICS` | `src.model` |
    | `FINISHERS` | `src.report` |
    | `BACKTEST` | `src.backtest` |
-   | `MLS` | `src.mls` |
+   | `MLS`, `FIRE`, `SUMMARY` | `src.mls` |
 
 2. **Reproducible.** Seeds are fixed, downloads are cached, and the train/test split is stored. Rebuilding the
    reports from the saved posteriors gives byte-identical files. A new fit samples again, so its last digits can

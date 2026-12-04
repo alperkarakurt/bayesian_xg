@@ -29,15 +29,15 @@ Players with at least 30 first-half shots. **Carry-over:** of a player's first-h
 
 | Player | 1st-half shots | Goals | xG | Raw per 100 | Model forecast per 100 | 2nd-half shots | Goals | xG | Actual per 100 |
 |---|---|---|---|---|---|---|---|---|---|
-| Gareth Frank Bale | 48 | 12 | 5.4 | +13.8 | +1.4 | 33 | 7 | 3.5 | +10.7 |
-| Felipe Anderson Pereira Gomes | 30 | 5 | 1.7 | +11.1 | +0.6 | 20 | 2 | 2.4 | -2.1 |
+| Gareth Bale | 48 | 12 | 5.4 | +13.8 | +1.4 | 33 | 7 | 3.5 | +10.7 |
+| Felipe Anderson | 30 | 5 | 1.7 | +11.1 | +0.6 | 20 | 2 | 2.4 | -2.1 |
 | Karim Benzema | 51 | 14 | 8.5 | +10.8 | +1.7 | 47 | 10 | 9.0 | +2.1 |
-| Imanol Agirretxe Arruti | 44 | 12 | 7.4 | +10.4 | +1.3 | 1 | 1 | 0.1 | +88.3 |
+| Imanol Agirretxe | 44 | 12 | 7.4 | +10.4 | +1.3 | 1 | 1 | 0.1 | +88.3 |
 | Riyad Mahrez | 45 | 9 | 4.8 | +9.4 | +0.9 | 36 | 4 | 3.0 | +2.8 |
 | Valère Germain | 30 | 7 | 4.5 | +8.5 | +0.7 | 36 | 7 | 5.1 | +5.4 |
 | Antoine Griezmann | 43 | 10 | 6.4 | +8.3 | +0.9 | 47 | 11 | 5.9 | +10.9 |
-| Lucas Pérez Martínez | 54 | 11 | 6.6 | +8.1 | +1.4 | 43 | 5 | 6.9 | -4.4 |
-| Edinson Roberto Cavani Gómez | 49 | 10 | 6.2 | +7.7 | +1.3 | 36 | 9 | 7.8 | +3.4 |
+| Lucas Pérez | 54 | 11 | 6.6 | +8.1 | +1.4 | 43 | 5 | 6.9 | -4.4 |
+| Edinson Cavani | 49 | 10 | 6.2 | +7.7 | +1.3 | 36 | 9 | 7.8 | +3.4 |
 | Hatem Ben Arfa | 48 | 6 | 2.4 | +7.4 | +0.7 | 39 | 6 | 3.3 | +6.8 |
 
 ## How to read this

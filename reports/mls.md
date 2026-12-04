@@ -70,6 +70,24 @@ corrected to each season's scoring level. "Raw per 100" is (goals − that) per 
 "Odds vs average" is e^θ: how much the model multiplies the odds of scoring any chance. "Model per 100" applies θ
 to the player's own 2026 chances. "Chance better" is P(θ > 0).
 
+## Chicago Fire FC
+
+Chicago Fire FC has 6 players with at least 30 non-penalty shots in 2026. Their rank among all
+142 such players, by the same model as the watch list (whole MLS careers, 2013-2026):
+
+| Rank (of 142) | Player | Position | 2026 shots | 2026 goals | Career shots | Average finisher | Odds vs average (90% range) | Chance better | Note |
+|---|---|---|---|---|---|---|---|---|---|
+| 20 | Maren Haile-Selassie | W | 69 | 14 | 158 | 20.0 | ×1.03 (×0.92 to ×1.17) | 66% |  |
+| 39 | Philip Zinckernagel | W | 102 | 6 | 180 | 17.6 | ×1.02 (×0.91 to ×1.15) | 58% |  |
+| 83 | Hugo Cuypers | ST | 36 | 11 | 195 | 36.9 | ×1.00 (×0.89 to ×1.12) | 50% |  |
+| 84 | Anton Salétros | CM | 38 | 2 | 38 | 2.0 | ×1.00 (×0.88 to ×1.13) | 50% | new to MLS |
+| 88 | Robert Lewandowski | ST | 48 | 7 | 48 | 7.4 | ×1.00 (×0.88 to ×1.13) | 50% | new to MLS |
+| 108 | Jonathan Bamba | W | 61 | 6 | 125 | 13.7 | ×0.99 (×0.88 to ×1.11) | 45% |  |
+
+None of them has a 90% interval that rules out an average finisher.
+
+**New to MLS in 2026** (Anton Salétros: 38 shots, 2 goals against 2.0 for an average finisher, 50% chance better; Robert Lewandowski: 48 shots, 7 goals against 7.4 for an average finisher, 50% chance better). Every MLS shot the model has for these players came in 2026, and the model sees only MLS shots, so it keeps their estimates close to average.
+
 ## Back-test: every returning player
 
 | Forecast of 2026 goals above xG (482 players with shots in 2025 and 2026) | RMSE (goals) | MSE minus model's | 90% interval |

@@ -328,6 +328,27 @@ goals to good chances than to poor ones. That is why the per-100 column is not a
     return page("Finishing reports, 2015/16", body)
 
 
+def rank_note(top):
+    """Why "per 100 shots" is not in rank order, with the first real case in the table.
+
+    The rank is by θ, a shift in log-odds. Goals per 100 shots applies θ to the player's own
+    chances, and the same shift in log-odds adds more goals to better chances, so a player
+    with better chances can show more per 100 shots despite a lower θ.
+    """
+    note = ("The rank is by finishing skill θ, which does not depend on how good a player's chances are. "
+            "Goals per 100 shots does: the same skill adds more goals to good chances than to poor ones.")
+    rows = list(top.itertuples())
+    for i, lower in enumerate(rows):
+        above = [r for r in rows[:i] if r.above_per100_mean < lower.above_per100_mean]
+        if above:
+            names = " and ".join(r.player_name for r in above)
+            chances = ", ".join(f"{r.player_name} {r.expected_goals_avg_finisher / r.shots:.2f}" for r in above)
+            return (f"{note} {lower.player_name} ranks below {names} but shows more per 100 shots, because "
+                    f"{lower.player_name}'s chances were better: an average finisher would score "
+                    f"{lower.expected_goals_avg_finisher / lower.shots:.2f} goals a shot from them ({chances}).")
+    return note
+
+
 def readme_block(est, sigma, files):
     """README block: the spread of finishing skill, how much the data can say, and the top 10."""
     s_mean, s_low, s_high = sigma.mean(), np.quantile(sigma, 0.05), np.quantile(sigma, 0.95)
@@ -352,7 +373,9 @@ finisher would score from the same shots; "per 100 shots" is the estimated goals
 
 | Rank | Player | Team | Shots | Goals | Average finisher | Per 100 shots | Chance better |
 |---|---|---|---|---|---|---|---|
-{rows}"""
+{rows}
+
+{rank_note(est.head(N_PAGES))}"""
 
 
 # ---------- helpers ----------

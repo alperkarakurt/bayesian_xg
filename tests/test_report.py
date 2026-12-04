@@ -5,7 +5,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from src.report import player_estimates, sentences, signed, slug
+from src.report import player_estimates, rank_note, sentences, signed, slug
 
 
 def test_sentences_better_than_average():
@@ -30,6 +30,23 @@ def test_sentences_never_claim_certainty_and_use_no_pronouns():
     assert "more than 99% confident" in s[2]
     words = " ".join(s).lower().replace(".", " ").replace(":", " ").replace(",", " ").split()
     assert not {"he", "she", "his", "her", "they", "their"} & set(words)
+
+
+def test_rank_note_names_the_first_player_out_of_order():
+    # Ranked by theta. Cy's per-100 (2.8) beats both players above, because Cy's chances
+    # were better: 25.2 / 134 = 0.19 a shot, against 17.5 / 142 = 0.12 and 8.8 / 81 = 0.11.
+    top = pd.DataFrame({"player_name": ["Ann", "Bo", "Cy"], "shots": [142, 81, 134],
+                        "expected_goals_avg_finisher": [17.5, 8.8, 25.2],
+                        "above_per100_mean": [2.6, 2.1, 2.8]})
+    note = rank_note(top)
+    assert "Cy ranks below Ann and Bo but shows more per 100 shots" in note
+    assert "0.19 goals a shot from them (Ann 0.12, Bo 0.11)" in note
+
+
+def test_rank_note_has_no_example_when_the_column_is_in_order():
+    top = pd.DataFrame({"player_name": ["Ann", "Bo"], "shots": [100, 100],
+                        "expected_goals_avg_finisher": [10.0, 10.0], "above_per100_mean": [2.0, 1.0]})
+    assert "ranks below" not in rank_note(top)
 
 
 def test_signed_never_prints_minus_zero():

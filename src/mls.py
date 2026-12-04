@@ -23,7 +23,8 @@ Steps, with TEST_SEASON = 2026 (every year below follows from it):
 
 Writes data/raw/asa/*.json (the download cache), the mls_player_seasons table,
 data/posterior_mls_*.nc, reports/mls.md, reports/mls_finishing_<TEST_SEASON>.csv,
-reports/mls_backtest.png, reports/mls_top15.png and the MLS block of README.md.
+reports/mls_backtest.png, reports/mls_top15.png, and the MLS, FIRE (Chicago Fire)
+and SUMMARY (top of the README) blocks of README.md.
 
 Usage:
     python -m src.mls              download on the first run, then fit, back-test and rank
@@ -55,6 +56,7 @@ ASA_DIR = RAW_DIR / "asa"
 TEST_SEASON = 2026  # the latest season: back-tested, then ranked for the season after
 CSV_PATH = REPORTS_DIR / f"mls_finishing_{TEST_SEASON}.csv"
 TOP_N, WATCH_N = 15, 5
+CLUB = "Chicago Fire FC"  # the club the README's Chicago Fire section and summary are about
 SEED, N_BOOT = 42, 2000
 SAMPLED = ("alpha", "sigma", "z")
 # MLS finishing skill varies little (sigma near 0.07), and sigma's posterior reaches
@@ -340,6 +342,89 @@ def ranking_markdown(ranked, n):
 {rows}"""
 
 
+def club_players(ranked, club=CLUB):
+    """The club's players in the ranking (by their latest-season team), flagging players new to MLS.
+
+    "New to MLS" means every MLS shot the model has for the player came in the latest
+    season: the model knows nothing of the player's record before MLS.
+    """
+    c = ranked[ranked["team"].str.contains(club, regex=False)].copy()
+    c["new_to_mls"] = c["shots_career"] == c["shots"]
+    return c
+
+
+def confident(r):
+    """Whether a player's 90% interval for θ excludes average, in either direction."""
+    return r.theta_5 > 0 or r.theta_95 < 0
+
+
+def club_markdown(club, n_ranked):
+    """The club section: every club player in the ranking, then the players new to MLS."""
+    rows = "\n".join(
+        f"| {r.rank} | {r.player_name} | {r.position} | {r.shots} | {r.goals} | {r.shots_career} | {r.expected_career:.1f} "
+        f"| ×{r.odds_x:.2f} (×{r.odds_5:.2f} to ×{r.odds_95:.2f}) | {100 * r.p_better:.0f}% |"
+        + (" new to MLS |" if r.new_to_mls else "  |")
+        for r in club.itertuples())
+    n_confident = sum(confident(r) for r in club.itertuples())
+    verdict = ("None of them has a 90% interval that rules out an average finisher." if n_confident == 0 else
+               f"{n_confident} of them have a 90% interval that rules out an average finisher.")
+    new = club[club["new_to_mls"]]
+    new_text = ""
+    if len(new):
+        who = "; ".join(f"{r.player_name}: {r.shots} shots, {r.goals} goals against {r.expected_career:.1f} for an "
+                        f"average finisher, {100 * r.p_better:.0f}% chance better" for r in new.itertuples())
+        new_text = (f"\n\n**New to MLS in {TEST_SEASON}** ({who}). Every MLS shot the model has for "
+                    f"{'this player' if len(new) == 1 else 'these players'} came in {TEST_SEASON}, and the model sees "
+                    f"only MLS shots, so it keeps {'the estimate' if len(new) == 1 else 'their estimates'} close to "
+                    f"average.")
+    return f"""{CLUB} has {len(club)} players with at least {MIN_SHOTS} non-penalty shots in {TEST_SEASON}. Their rank among all
+{n_ranked} such players, by the same model as the watch list (whole MLS careers, 2013-{TEST_SEASON}):
+
+| Rank (of {n_ranked}) | Player | Position | {TEST_SEASON} shots | {TEST_SEASON} goals | Career shots | Average finisher | Odds vs average (90% range) | Chance better | Note |
+|---|---|---|---|---|---|---|---|---|---|
+{rows}
+
+{verdict}{new_text}"""
+
+
+def summary_markdown(scores_reg, n_regulars, carry_career, carry_last, ranked, club):
+    """Three lines for the top of the README: the back-test, the watch list, and the club."""
+    rmse = scores_reg.set_index("method")["rmse"]
+    vs_avg = scores_reg.set_index("method").loc["average"]
+    no_carry = carry_career[1] <= 0 <= carry_career[2] and carry_last[1] <= 0 <= carry_last[2]
+    lead = ("Past finishing did not predict the next MLS season." if no_carry
+            else "Only part of a player's past finishing carried into the next MLS season.")
+    model_vs_avg = ("about as well as treating everyone as average" if vs_avg.vs_model_5 <= 0 <= vs_avg.vs_model_95
+                    else "better than treating everyone as average" if vs_avg.vs_model > 0
+                    else "worse than treating everyone as average")
+    back = (f"- **{lead}** Tested on {n_regulars} returning regulars in {TEST_SEASON}, carrying over last season's or the "
+            f"whole career's record forecast worse (RMSE {rmse['raw_last']:.2f} and {rmse['raw_career']:.2f} goals) than "
+            f"treating everyone as average ({rmse['average']:.2f}). The model, which pulls records toward average, did "
+            f"{model_vs_avg} ({rmse['model']:.2f}). See [MLS](#mls-who-converts-best-next-season).")
+    n_conf = int((ranked["theta_5"] > 0).sum())
+    a, b = ranked.iloc[0], ranked.iloc[1]
+    if n_conf == 0:
+        watch = (f"- **No MLS player is a proven finisher.** None of the {len(ranked)} players with {MIN_SHOTS}+ shots in "
+                 f"{TEST_SEASON} has a 90% interval above average.")
+    else:
+        watch = (f"- **{n_conf} of {len(ranked)} MLS players are confidently better finishers than average** (90% "
+                 f"interval above average, among players with {MIN_SHOTS}+ shots in {TEST_SEASON}).")
+    watch += (f" The model's top two for {TEST_SEASON + 1} are {a.player_name} and {b.player_name} "
+              f"({100 * a.p_better:.0f}% and {100 * b.p_better:.0f}% likely to be better than average).")
+    best = club.iloc[0]
+    fire = (f"- **{CLUB}:** {len(club)} players qualify. The highest ranked is {best.player_name}, {best['rank']} of "
+            f"{len(ranked)} ({100 * best.p_better:.0f}% likely better than average)"
+            + ("; none is confidently above or below average." if not any(confident(r) for r in club.itertuples()) else ".")
+            )
+    new = club[club["new_to_mls"]].sort_values("shots", ascending=False)
+    if len(new):
+        r = new.iloc[0]
+        fire += (f" {r.player_name} rates as average ({100 * r.p_better:.0f}% likely better): the model has only "
+                 f"the {r.shots} MLS shots from {TEST_SEASON}, and nothing from before MLS.")
+    fire += " See [Chicago Fire](#chicago-fire)."
+    return "\n".join([back, watch, fire])
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--no-fit", action="store_true", help="reuse the saved posteriors")
@@ -378,6 +463,7 @@ def main():
             "goals_career", "expected_career", "raw_career_per100", "theta_mean", "theta_5", "theta_95", "odds_x",
             "odds_5", "odds_95", "per100_mean", "per100_5", "per100_95", "p_better"]
     ranked[cols].to_csv(CSV_PATH, index=False, float_format="%.4f")
+    club = club_players(ranked)
 
     # Summary numbers, all computed here
     sig_bt, sig_all = (i.posterior["sigma"].values.ravel() for i in (idata_bt, idata_all))
@@ -436,6 +522,10 @@ corrected to each season's scoring level. "Raw per 100" is (goals − that) per 
 "Odds vs average" is e^θ: how much the model multiplies the odds of scoring any chance. "Model per 100" applies θ
 to the player's own {TEST_SEASON} chances. "Chance better" is P(θ > 0).
 
+## {CLUB}
+
+{club_markdown(club, len(ranked))}
+
 ## Back-test: every returning player
 
 {comparison_markdown(scores_all, len(t), f"players with shots in {TEST_SEASON - 1} and {TEST_SEASON}")}
@@ -458,12 +548,15 @@ method, so the test compares only how well each method predicts which players fi
 """
     (REPORTS_DIR / "mls.md").write_text(text, encoding="utf-8")
     write_readme_block("MLS", headline)
+    write_readme_block("FIRE", club_markdown(club, len(ranked)))
+    write_readme_block("SUMMARY", summary_markdown(scores_reg, len(regulars), carry_career, carry_last, ranked, club))
     print(scores_all.round(4).to_string(index=False))
     print(scores_reg.round(4).to_string(index=False))
     print(f"carry-over career {carry_career}, last {carry_last}, model {model_carry:.3f}")
     print(ranked.head(TOP_N)[["rank", "player_name", "team", "shots_career", "odds_x", "odds_5", "odds_95", "p_better", "per100_mean"]]
           .round(3).to_string(index=False))
-    print(f"wrote reports/mls.md, reports/{CSV_PATH.name}, reports/mls_backtest.png, reports/mls_top15.png and the MLS block of README.md")
+    print(f"wrote reports/mls.md, reports/{CSV_PATH.name}, reports/mls_backtest.png, reports/mls_top15.png "
+          "and the MLS, FIRE and SUMMARY blocks of README.md")
 
 
 if __name__ == "__main__":

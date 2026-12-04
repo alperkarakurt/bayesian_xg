@@ -6,8 +6,19 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from src.mls import (above_average, build_season_model, calibrate, chance_logit, player_seasons, sample,
-                     theta_draws)
+from src.mls import (above_average, build_season_model, calibrate, chance_logit, club_players, player_seasons,
+                     sample, theta_draws)
+
+
+def test_club_players_include_mid_season_movers_and_flag_players_new_to_mls():
+    ranked = pd.DataFrame({
+        "player_name": ["Veteran", "Arrival", "Mover", "Other"],
+        "team": ["Chicago Fire FC", "Chicago Fire FC", "Austin FC / Chicago Fire FC", "Austin FC"],
+        "shots": [60, 48, 40, 70], "shots_career": [300, 48, 120, 70]})
+    club = club_players(ranked, club="Chicago Fire FC")
+    assert club["player_name"].tolist() == ["Veteran", "Arrival", "Mover"]
+    # New to MLS: every career shot came this season. "Other" also qualifies but is not at the club.
+    assert club["new_to_mls"].tolist() == [False, True, False]
 
 
 def test_player_seasons_sum_over_teams_and_order_teams_by_shots():
@@ -72,7 +83,11 @@ def test_season_model_recovers_known_values():
         return low <= truth <= high
 
     assert int(idata.sample_stats["diverging"].sum()) == 0
-    assert inside_99(post["sigma"].values.ravel(), true_sigma)
+    # sigma is checked against the spread of the 300 skills actually drawn, not the 0.3
+    # they were drawn with: the data only contain those players. With this seed they
+    # spread 0.277, and 0.3 sat at the very edge of the 99% interval, so the check
+    # passed or failed with the sampler's random stream (2 of 5 sampler seeds failed).
+    assert inside_99(post["sigma"].values.ravel(), true_theta.std())
     for j, season in enumerate(seasons):
         assert inside_99(post["alpha"].sel(season=season).values.ravel(), true_alpha[j]), season
     theta_mean = theta_draws(idata, [f"p{k:03d}" for k in range(n_players)]).mean(axis=1)

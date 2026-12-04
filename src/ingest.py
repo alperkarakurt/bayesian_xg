@@ -1,12 +1,14 @@
-"""Download StatsBomb 2015/16 matches and events, cache them, and load DuckDB.
+"""Download StatsBomb 2015/16 matches, events and lineups, cache them, and load DuckDB.
 
 Usage:
     python -m src.ingest                  download and load the Premier League
     python -m src.ingest --leagues all    download and load all four leagues
     python -m src.ingest --summary        only print shots and goals per league
 
-The tables always hold exactly the leagues named in the last load. Event files
+The tables always hold exactly the leagues named in the last load. Files
 already in data/raw/ are not downloaded again, so an interrupted run resumes.
+Lineups are cached in data/raw/lineups/; they are only used for players'
+common names (the event data gives full legal names).
 """
 
 import argparse
@@ -57,6 +59,30 @@ def download_events(match_id):
 def load_events(match_id):
     """A cached match as a dict of event id -> event."""
     with gzip.open(cache_path(match_id), "rt", encoding="utf-8") as f:
+        return json.load(f)
+
+
+def lineup_cache_path(match_id):
+    return RAW_DIR / "lineups" / f"{match_id}.json.gz"
+
+
+def download_lineups(match_id):
+    """Cache one match's lineups as gzipped JSON. Returns False if already cached."""
+    path = lineup_cache_path(match_id)
+    if path.exists():
+        return False
+    path.parent.mkdir(parents=True, exist_ok=True)
+    lineups = sb.lineups(match_id=match_id, fmt="dict")
+    tmp = path.with_suffix(".tmp")  # same temp-then-rename guard as the events
+    with gzip.open(tmp, "wt", encoding="utf-8") as f:
+        json.dump(lineups, f)
+    os.replace(tmp, path)
+    return True
+
+
+def load_lineups(match_id):
+    """A cached match's lineups: team id -> {team_name, lineup: [players]}."""
+    with gzip.open(lineup_cache_path(match_id), "rt", encoding="utf-8") as f:
         return json.load(f)
 
 
@@ -116,6 +142,19 @@ def key_pass_row(event):
     }
 
 
+def player_rows(lineups):
+    """One row per player in a match's lineups: id and common name (None if there is none).
+
+    StatsBomb's events name players in full ("Sergio Leonel Agüero del Castillo"). The
+    lineups add player_nickname, the name fans use ("Sergio Agüero"), or null when the
+    full name is the one fans use. The lineups' full names are not kept: for some
+    players they differ from match to match ("N'Golo Kanté" and "N''Golo Kanté"), and
+    the shots table already has the event data's full name.
+    """
+    return [{"player_id": p["player_id"], "player_nickname": p.get("player_nickname")}
+            for team in lineups.values() for p in team["lineup"]]
+
+
 def match_rows(match_id, league):
     """Shot rows and key-pass rows for one cached match."""
     events = load_events(match_id)
@@ -133,17 +172,19 @@ def match_rows(match_id, league):
 # ---------- load DuckDB ----------
 
 def load_tables(matches):
-    """Rebuild the matches, shots and key_passes tables from the cache."""
-    shots, key_passes = [], []
+    """Rebuild the matches, shots, key_passes and players tables from the cache."""
+    shots, key_passes, players = [], [], []
     for match_id, league in zip(matches["match_id"], matches["league"]):
         s, k = match_rows(match_id, league)
         shots += s
         key_passes += k
+        players += player_rows(load_lineups(match_id))
 
     con = connect()
     con.register("matches_df", matches)
     con.register("shots_df", pd.DataFrame(shots))
     con.register("key_passes_df", pd.DataFrame(key_passes))
+    con.register("players_df", pd.DataFrame(players))
     con.execute("""
         CREATE OR REPLACE TABLE matches AS
         SELECT match_id, league, CAST(match_date AS DATE) AS match_date,
@@ -158,6 +199,9 @@ def load_tables(matches):
     """)
     # DISTINCT guards against one pass being listed as the key pass of two shots.
     con.execute("CREATE OR REPLACE TABLE key_passes AS SELECT DISTINCT * FROM key_passes_df")
+    # A player appears once per match played. tests/test_ingest.py checks that
+    # DISTINCT leaves one row per player, i.e. no player has two different nicknames.
+    con.execute("CREATE OR REPLACE TABLE players AS SELECT DISTINCT * FROM players_df ORDER BY player_id")
     con.close()
 
 
@@ -192,8 +236,10 @@ def ingest(league_keys):
     new = 0
     for i, match_id in enumerate(matches["match_id"], start=1):
         new += download_events(match_id)
+        new += download_lineups(match_id)
         if i % 20 == 0 or i == len(matches):
-            print(f"events cached: {i}/{len(matches)} matches ({new} downloaded this run)", flush=True)
+            print(f"events and lineups cached: {i}/{len(matches)} matches ({new} files downloaded this run)",
+                  flush=True)
 
     sizes = [cache_path(m).stat().st_size for m in matches["match_id"]]
     print(f"raw cache for these matches: {sum(sizes) / 1e6:.0f} MB, "

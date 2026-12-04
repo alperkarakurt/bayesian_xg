@@ -8,6 +8,17 @@ crowned the best finisher: each estimate is pulled toward average, harder the le
 is, and every estimate comes with an interval. The outputs are a ranked table, a
 shrinkage plot, and one-page scout reports written in plain English.
 
+## Findings for MLS and Chicago Fire
+
+<!-- SUMMARY:START -->
+- **Past finishing did not predict the next MLS season.** Tested on 112 returning regulars in 2026, carrying over last season's or the whole career's record forecast worse (RMSE 5.75 and 5.22 goals) than treating everyone as average (2.35). The model, which pulls records toward average, did about as well as treating everyone as average (2.33). See [MLS](#mls-who-converts-best-next-season).
+- **No MLS player is a proven finisher.** None of the 142 players with 30+ shots in 2026 has a 90% interval above average. The model's top two for 2027 are Evander and Lionel Messi (88% and 88% likely to be better than average).
+- **Chicago Fire FC:** 6 players qualify. The highest ranked is Maren Haile-Selassie, 20 of 142 (66% likely better than average); none is confidently above or below average. Robert Lewandowski rates as average (50% likely better): the model has only the 48 MLS shots from 2026, and nothing from before MLS. See [Chicago Fire](#chicago-fire).
+<!-- SUMMARY:END -->
+
+The model is built and tested on four European leagues first, where StatsBomb's open data has every
+shot, and then rebuilt for MLS season totals.
+
 Every result in this README sits between `<!-- ...:START -->` and `<!-- ...:END -->` markers. The
 script that computed it writes it there, so no result below is typed by hand.
 
@@ -114,15 +125,17 @@ finisher would score from the same shots; "per 100 shots" is the estimated goals
 | Rank | Player | Team | Shots | Goals | Average finisher | Per 100 shots | Chance better |
 |---|---|---|---|---|---|---|---|
 | 1 | [Zlatan Ibrahimović](reports/players/zlatan-ibrahimovic.html) | Paris Saint-Germain | 142 | 31 | 17.5 | +2.6 (0.0 to +5.9) | 95% |
-| 2 | [Gareth Frank Bale](reports/players/gareth-frank-bale.html) | Real Madrid | 81 | 19 | 8.8 | +2.1 (-0.2 to +5.3) | 91% |
-| 3 | [Luis Alberto Suárez Díaz](reports/players/luis-alberto-suarez-diaz.html) | Barcelona | 134 | 37 | 25.2 | +2.8 (-0.2 to +6.6) | 92% |
-| 4 | [Gonzalo Gerardo Higuaín](reports/players/gonzalo-gerardo-higuain.html) | Napoli | 179 | 33 | 22.0 | +2.0 (-0.3 to +4.9) | 91% |
+| 2 | [Gareth Bale](reports/players/gareth-bale.html) | Real Madrid | 81 | 19 | 8.8 | +2.1 (-0.2 to +5.3) | 91% |
+| 3 | [Luis Suárez](reports/players/luis-suarez.html) | Barcelona | 134 | 37 | 25.2 | +2.8 (-0.2 to +6.6) | 92% |
+| 4 | [Gonzalo Higuaín](reports/players/gonzalo-higuain.html) | Napoli | 179 | 33 | 22.0 | +2.0 (-0.3 to +4.9) | 91% |
 | 5 | [Antoine Griezmann](reports/players/antoine-griezmann.html) | Atlético Madrid | 90 | 21 | 12.6 | +1.9 (-0.7 to +5.4) | 86% |
 | 6 | [Hatem Ben Arfa](reports/players/hatem-ben-arfa.html) | OGC Nice | 87 | 12 | 5.8 | +0.9 (-0.6 to +2.9) | 80% |
 | 7 | [Mohamed Salah](reports/players/mohamed-salah.html) | AS Roma | 73 | 14 | 8.0 | +1.2 (-0.7 to +3.8) | 81% |
 | 8 | [Sofiane Boufal](reports/players/sofiane-boufal.html) | Lille | 51 | 9 | 3.8 | +1.0 (-0.8 to +3.5) | 77% |
-| 9 | [Sergio Leonel Agüero del Castillo](reports/players/sergio-leonel-aguero-del-castillo.html) | Manchester City | 113 | 20 | 13.9 | +1.3 (-0.9 to +4.2) | 80% |
+| 9 | [Sergio Agüero](reports/players/sergio-aguero.html) | Manchester City | 113 | 20 | 13.9 | +1.3 (-0.9 to +4.2) | 80% |
 | 10 | [Ousmane Dembélé](reports/players/ousmane-dembele.html) | Rennes | 55 | 11 | 5.8 | +1.2 (-0.9 to +4.0) | 78% |
+
+The rank is by finishing skill θ, which does not depend on how good a player's chances are. Goals per 100 shots does: the same skill adds more goals to good chances than to poor ones. Luis Suárez ranks below Zlatan Ibrahimović and Gareth Bale but shows more per 100 shots, because Luis Suárez's chances were better: an average finisher would score 0.19 goals a shot from them (Zlatan Ibrahimović 0.12, Gareth Bale 0.11).
 <!-- FINISHERS:END -->
 
 ![Raw finishing records against the model's estimates](reports/shrinkage.png)
@@ -237,6 +250,32 @@ including the back-test for every returning player, in [reports/mls.md](reports/
 American Soccer Analysis, licensed CC BY-SA 4.0; the derived MLS tables are shared under the same
 licence.
 
+### Chicago Fire
+
+<!-- FIRE:START -->
+Chicago Fire FC has 6 players with at least 30 non-penalty shots in 2026. Their rank among all
+142 such players, by the same model as the watch list (whole MLS careers, 2013-2026):
+
+| Rank (of 142) | Player | Position | 2026 shots | 2026 goals | Career shots | Average finisher | Odds vs average (90% range) | Chance better | Note |
+|---|---|---|---|---|---|---|---|---|---|
+| 20 | Maren Haile-Selassie | W | 69 | 14 | 158 | 20.0 | ×1.03 (×0.92 to ×1.17) | 66% |  |
+| 39 | Philip Zinckernagel | W | 102 | 6 | 180 | 17.6 | ×1.02 (×0.91 to ×1.15) | 58% |  |
+| 83 | Hugo Cuypers | ST | 36 | 11 | 195 | 36.9 | ×1.00 (×0.89 to ×1.12) | 50% |  |
+| 84 | Anton Salétros | CM | 38 | 2 | 38 | 2.0 | ×1.00 (×0.88 to ×1.13) | 50% | new to MLS |
+| 88 | Robert Lewandowski | ST | 48 | 7 | 48 | 7.4 | ×1.00 (×0.88 to ×1.13) | 50% | new to MLS |
+| 108 | Jonathan Bamba | W | 61 | 6 | 125 | 13.7 | ×0.99 (×0.88 to ×1.11) | 45% |  |
+
+None of them has a 90% interval that rules out an average finisher.
+
+**New to MLS in 2026** (Anton Salétros: 38 shots, 2 goals against 2.0 for an average finisher, 50% chance better; Robert Lewandowski: 48 shots, 7 goals against 7.4 for an average finisher, 50% chance better). Every MLS shot the model has for these players came in 2026, and the model sees only MLS shots, so it keeps their estimates close to average.
+<!-- FIRE:END -->
+
+For a player new to MLS, the model has only the shots taken in MLS. With few of them it keeps the
+estimate close to average, which is the right answer for the data it has, but it ignores everything
+the player did before MLS. Two fixes would help: a "new to MLS" flag, so arrivals are not pooled with
+players the model has followed for years, or a prior built from the player's record in the previous
+league.
+
 ### Scout reports
 
 [`reports/players/index.html`](reports/players/index.html) links one page for each of the best and
@@ -253,14 +292,14 @@ python -m venv .venv
 .venv\Scripts\activate             # Windows; on macOS or Linux: source .venv/bin/activate
 pip install -r requirements.txt
 
-python -m src.ingest --leagues all   # downloads match events into data/raw (skips files already there)
+python -m src.ingest --leagues all   # downloads events and lineups into data/raw (skips files already there)
 python -m src.features               # features table and the train/test split
 python -m src.baseline               # logistic regression, test-set predictions
 python -m src.model                  # both Bayesian fits, diagnostics
 python -m src.evaluate               # metrics, calibration plot, DATA and METRICS blocks above
 python -m src.report                 # finishing estimates, shrinkage plot, scout pages, FINISHERS block
 python -m src.backtest               # half-season back-test of the finishing estimates, BACKTEST block
-python -m src.mls                    # MLS from American Soccer Analysis: back-test, watch list, MLS block
+python -m src.mls                    # MLS from American Soccer Analysis: back-test, watch list, MLS, FIRE, SUMMARY
 python -m pytest                     # tests
 ```
 
@@ -275,7 +314,7 @@ results, and how to change the code.
 ```
 src/
   common.py      paths, league list, DuckDB connection, README block writer
-  ingest.py      download and cache events; matches, shots and key-passes tables
+  ingest.py      download and cache events and lineups; matches, shots, key-passes and players tables
   features.py    shot geometry and categories; features table
   pitch.py       half-pitch drawing shared by the notebook and the shot maps
   design.py      match-level split, standardisation, one-hot design matrix
@@ -311,6 +350,9 @@ PLAN.md          the plan the project was built to
   is a strong header of the ball but an average finisher with the feet gets one blended value.
 - **League differences are not modelled.** All four leagues share one intercept and one set of
   coefficients. Differences in goalkeeping or defending between leagues can end up in the players' θ.
+- **StatsBomb's xG is not a clean benchmark.** StatsBomb trained its xG model on its own data, which
+  may include these same seasons. If so, its test-set score is partly in-sample, and its lead over
+  this project's models overstates how much better it would do on shots it has never seen.
 - **Same-season test set.** The split by match tests how the model does on new matches, not on a new
   season.
 - **"Average finisher" xG runs lower than the average shot's goal rate.** Better finishers take more
