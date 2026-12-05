@@ -19,10 +19,10 @@ from src.common import REPORTS_DIR, connect, table_exists, write_readme_block
 
 # Table rows, in order. "Constant rate" predicts the training goal rate for
 # every shot: the score a model gets by knowing nothing about the shot.
-MODELS = ["Constant rate", "Baseline, M3 features", "Baseline", "StatsBomb", "Bayesian"]
+MODELS = ["Constant rate", "Baseline, core features", "Baseline", "StatsBomb", "Bayesian"]
 MODEL_LABELS = {
     "Constant rate": "Constant rate (training goal rate for every shot)",
-    "Baseline, M3 features": "Baseline, without the M7 features (logistic regression)",
+    "Baseline, core features": "Baseline, core features only (logistic regression)",
     "Baseline": "Baseline (logistic regression)",
     "StatsBomb": "StatsBomb xG",
     "Bayesian": "Bayesian, population xG (θ = 0)",

@@ -5,7 +5,7 @@ American Soccer Analysis (ASA) API: for each player and season, non-penalty
 shots, goals and ASA's own xG, from 2013 on. The data is licensed CC BY-SA 4.0,
 so ASA is credited and the derived tables carry the same licence.
 
-The model is the M4 model rebuilt for season totals instead of single shots:
+The model is the shot-level model of src/model.py rebuilt for season totals:
 
     goals[player, season] ~ Binomial(shots, q)
     logit(q) = logit(ASA xG per shot) + alpha[season] + theta[player]
@@ -14,9 +14,11 @@ The model is the M4 model rebuilt for season totals instead of single shots:
     theta = sigma * z, z ~ Normal(0, 1), sigma ~ HalfNormal(0.5)     finishing skill
 
 ASA does not publish single shots, so each player-season enters as one average
-chance (ASA xG / shots). That is an approximation (see NOTES, M9).
+chance (ASA xG / shots). That is an approximation: a binomial with the average
+chance assumes slightly more luck than shots of mixed quality have, so sigma is
+probably understated a little.
 
-M10's shot-volume prior centres each player's skill on volume, the log of the
+The optional shot-volume prior centres each player's skill on volume, the log of the
 player's average shots per season in the fitted seasons (standardised):
 theta = gamma * volume + sigma * z, with gamma ~ Normal(0, 0.5). The back-test
 fits both versions; VOLUME_PRIOR in src/model.py picks the watch list's.
@@ -75,7 +77,7 @@ METHODS = {
     "raw_last": f"Last season's record carries over ({TEST_SEASON - 1})",
     "raw_career": f"Career record carries over (2013-{TEST_SEASON - 1})",
     "model": "Model's shrunk finishing estimate",
-    "model_volume": "Model with the shot-volume prior (M10)",
+    "model_volume": "Model with the shot-volume prior",
 }
 
 
@@ -159,7 +161,7 @@ def build_season_model(seasons, volume_prior=False):
     with pm.Model(coords=coords) as model:
         alpha = pm.Normal("alpha", mu=0.0, sigma=0.5, dims="season")
         sigma = pm.HalfNormal("sigma", sigma=0.5)
-        z = pm.Normal("z", mu=0.0, sigma=1.0, dims="player")  # non-centred, as in M4
+        z = pm.Normal("z", mu=0.0, sigma=1.0, dims="player")  # non-centred, as in src/model.py
         # theta = sigma * z (+ gamma * volume) is not stored (it would double the posterior
         # file); theta_draws() rebuilds it.
         skill = sigma * z
@@ -529,7 +531,7 @@ shot-volume prior {volume_carry:.2f}. As a group, these regulars scored {group_a
 an average {TEST_SEASON} finisher would have from the same chances; the model forecast {group_model:+.1f}, and the model
 with the shot-volume prior {group_volume:+.1f}.
 
-**Shot-volume prior (M10):** in the 2013-{TEST_SEASON - 1} fit, finishing skill rises by γ = {gamma_bt.mean():+.3f}
+**Shot-volume prior:** in the 2013-{TEST_SEASON - 1} fit, finishing skill rises by γ = {gamma_bt.mean():+.3f}
 log-odds per SD of shots per season (90% interval {np.quantile(gamma_bt, 0.05):+.3f} to
 {np.quantile(gamma_bt, 0.95):+.3f}). The watch list below uses the {"shot-volume prior" if VOLUME_PRIOR else "common average"}.
 

@@ -2,13 +2,13 @@
 
     goal ~ Bernoulli(p),   logit(p) = intercept + X·beta + theta[player]
 
-    intercept ~ Normal(-2, 1)     log-odds of the reference shot (decision D4)
+    intercept ~ Normal(-2, 1)     log-odds of the reference shot; logit(0.1) is about -2.2
     beta      ~ Normal(0, 1)      one per column of the design matrix
     sigma     ~ HalfNormal(0.5)   how much finishing skill varies between players
     z[player] ~ Normal(0, 1)
     theta     = sigma * z         finishing skill (non-centred parameterisation)
 
-M10 adds an option, the shot-volume prior: each player's skill is centred on
+An option, the shot-volume prior, centres each player's skill on
 the player's shot volume instead of on one common average,
 
     gamma     ~ Normal(0, 0.5)    change in skill per SD of volume
@@ -20,10 +20,10 @@ the back-tests fit both (src/backtest.py, src/mls.py).
 
 xG is the probability with theta = 0: the chance an average finisher scores.
 
-Two fits (decision D2):
+Two fits:
     train  training shots only. Its population xG on the test shots fills the
            Bayesian row of reports/metrics.md.
-    full   every non-penalty shot. Feeds the finishing-skill reports in M5.
+    full   every non-penalty shot. Feeds the finishing-skill reports (src/report.py).
 
 Usage:
     python -m src.model                 both fits
@@ -52,7 +52,7 @@ from src.common import DATA_DIR, REPORTS_DIR, connect, save_test_predictions, wr
 from src.design import model_inputs  # noqa: E402
 
 MODEL_NAME = "Bayesian"
-# Draws raised from 1,000 in M7. With the freeze-frame features, sigma's posterior sits
+# Draws raised from 1,000. With the freeze-frame features, sigma's posterior sits
 # closer to zero, where NUTS moves slowly: 1,000 draws gave sigma a tail ESS of 288
 # (train fit) and an R-hat of 1.016 (first-half fit), against the 400 and 1.01 standard.
 CHAINS, TUNE, DRAWS = 4, 1000, 2000
@@ -60,9 +60,9 @@ CHAINS, TUNE, DRAWS = 4, 1000, 2000
 # all at the large-sigma end of the posterior. A higher target means smaller steps.
 TARGET_ACCEPT = 0.95
 SEED = 42
-# M10: centre each player's finishing skill on shot volume? Decided by the rule written in
-# PLAN.md before the back-tests ran: only if it forecast better in both. It forecast better
-# in the European back-test and worse in the MLS one, so the fits keep the common average.
+# Centre each player's finishing skill on shot volume? The rule, fixed before the back-tests
+# ran: only if it forecast better in both. It forecast better in the European back-test and
+# worse in the MLS one, so the fits keep the common average.
 VOLUME_PRIOR = False
 
 
@@ -86,7 +86,7 @@ def build_model(X, y, player_idx, player_ids, volume=None):
     """The PyMC model. X: (shots, features) DataFrame; player_idx: 0..n_players-1 per shot.
 
     volume: None for the common-average prior, or one value per player (player_volume())
-    for the M10 shot-volume prior.
+    for the shot-volume prior.
     """
     coords = {"feature": list(X.columns), "player": list(player_ids)}
     with pm.Model(coords=coords) as model:

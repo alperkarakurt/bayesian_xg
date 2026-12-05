@@ -9,7 +9,7 @@ skill). Then each player's second-half goals above xG are predicted three ways:
     raw           the first-half record carries over, Sofascore-style:
                   first-half (goals - xG) per shot, times second-half shots
     model         the model's shrunk finishing estimate, applied to the second-half shots
-    model_volume  the same with the M10 shot-volume prior: each player's skill is
+    model_volume  the same with the shot-volume prior: each player's skill is
                   centred on first-half shot volume instead of one common average
 
 Second-half chances (the shots and their xG) are taken as known, so this tests
@@ -49,7 +49,7 @@ METHODS = {
     "average": "Everyone finishes like an average finisher",
     "raw": "First-half record carries over (goals − xG per shot)",
     "model": "Model's shrunk finishing estimate",
-    "model_volume": "Model with the shot-volume prior (M10)",
+    "model_volume": "Model with the shot-volume prior",
 }
 
 
@@ -323,7 +323,7 @@ shot-volume prior {volume_slope:.2f}. As a group, these players scored {signed(g
 second-half shots above an average finisher; the model forecast {signed(group['model'])}, and the model with the
 shot-volume prior {signed(group['model_volume'])}.
 
-**Shot-volume prior (M10):** finishing skill rises by γ = {gamma.mean():+.3f} log-odds per SD of first-half shot
+**Shot-volume prior:** finishing skill rises by γ = {gamma.mean():+.3f} log-odds per SD of first-half shot
 volume (90% interval {np.quantile(gamma, 0.05):+.3f} to {np.quantile(gamma, 0.95):+.3f}). Fit: max R-hat
 {d_v['max_rhat']:.4f}, {d_v['divergences']} divergences."""
 

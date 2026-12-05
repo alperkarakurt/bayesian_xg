@@ -1,12 +1,12 @@
 """Fit the scikit-learn logistic regression baseline and store its test predictions.
 
-Fitted twice: on every feature, and on the M3 features only (without the M7
+Fitted twice: on every feature, and on the core features only (without the
 freeze-frame, pass-height and distance-shape columns), so the metrics table
-shows what the M7 features add.
+shows what those extra features add.
 
 Usage:
     python -m src.baseline                 fit both, store test predictions
-    python -m src.baseline --feature-cv    only print the cross-validation behind the M7 features
+    python -m src.baseline --feature-cv    only print the cross-validation behind the extra features
 """
 
 import argparse
@@ -17,12 +17,12 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.model_selection import GroupKFold
 
 from src.common import connect, save_test_predictions
-from src.design import M7_COLUMNS, model_inputs
+from src.design import EXTRA_COLUMNS, model_inputs
 
 MODEL_NAME = "Baseline"
-M3_MODEL_NAME = "Baseline, M3 features"
+CORE_MODEL_NAME = "Baseline, core features"
 
-# The M7 additions in groups, for the drop-one-group cross-validation.
+# The extra features in groups, for the drop-one-group cross-validation.
 FEATURE_GROUPS = {
     "log distance": ["log_distance"],
     "header x distance": ["head_x_distance"],
@@ -34,7 +34,7 @@ FEATURE_GROUPS = {
 
 def fit_baseline(X, y):
     # C is the inverse strength of scikit-learn's built-in shrinkage; C=inf turns
-    # it off, giving plain maximum likelihood. The Bayesian model in M4 uses the
+    # it off, giving plain maximum likelihood. The Bayesian model (src/model.py) uses the
     # same features, so the only differences are its priors and its player term.
     model = LogisticRegression(C=np.inf, max_iter=5000)
     return model.fit(X, y)
@@ -57,13 +57,13 @@ def cv_log_loss(X, y, matches, n_splits=5):
 
 
 def feature_cv(shots, X):
-    """Cross-validated log loss on the training matches only: M3 features, all, and all minus each M7 group.
+    """Cross-validated log loss on the training matches only: core features, all, and all minus each extra group.
 
     The test set is not used, so choosing features this way leaves it a fair final check.
     """
     train = (shots["split"] == "train").to_numpy()
     Xt, y, matches = X[train].reset_index(drop=True), shots.loc[train, "is_goal"].to_numpy(), shots.loc[train, "match_id"]
-    rows = [("M3 features only", cv_log_loss(Xt.drop(columns=M7_COLUMNS), y, matches)),
+    rows = [("core features only", cv_log_loss(Xt.drop(columns=EXTRA_COLUMNS), y, matches)),
             ("all features", cv_log_loss(Xt, y, matches))]
     rows += [(f"all minus {name}", cv_log_loss(Xt.drop(columns=cols), y, matches)) for name, cols in FEATURE_GROUPS.items()]
     return pd.DataFrame(rows, columns=["features", "cv_log_loss"])
@@ -89,9 +89,9 @@ def main():
     p_test = model.predict_proba(X[~train])[:, 1]
     save_test_predictions(con, shots.loc[~train, "shot_id"], MODEL_NAME, p_test)
 
-    X_m3 = X.drop(columns=M7_COLUMNS)
-    model_m3 = fit_baseline(X_m3[train], shots.loc[train, "is_goal"])
-    save_test_predictions(con, shots.loc[~train, "shot_id"], M3_MODEL_NAME, model_m3.predict_proba(X_m3[~train])[:, 1])
+    X_core = X.drop(columns=EXTRA_COLUMNS)
+    model_core = fit_baseline(X_core[train], shots.loc[train, "is_goal"])
+    save_test_predictions(con, shots.loc[~train, "shot_id"], CORE_MODEL_NAME, model_core.predict_proba(X_core[~train])[:, 1])
     con.close()
 
     print(f"trained on {train.sum()} shots, predicted {(~train).sum()} test shots")

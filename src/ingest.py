@@ -121,7 +121,7 @@ def shot_row(event, match_id, league):
         "is_goal": shot["outcome"]["name"] == "Goal",
         "key_pass_id": shot.get("key_pass_id"),
         "play_pattern": event["play_pattern"]["name"],
-        # Kept as JSON text for the freeze-frame stretch milestone (M7).
+        # Kept as JSON text; src/features.py summarises it.
         "freeze_frame": json.dumps(shot["freeze_frame"]) if "freeze_frame" in shot else None,
     }
 

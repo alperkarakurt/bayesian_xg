@@ -1,4 +1,4 @@
-"""Checks on the feature step. Hand calculations are in NOTES.md (M2)."""
+"""Checks on the feature step, against values worked out by hand."""
 
 import json
 import math

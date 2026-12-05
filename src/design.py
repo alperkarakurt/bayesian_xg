@@ -27,9 +27,10 @@ COUNTS = ["defenders_in_cone"]
 # extra change in log-odds per SD of distance when the shot is a header.
 INTERACTIONS = {"head_x_distance": ("body_part=head", "distance")}
 
-# Columns added in M7. The baseline is also fitted without them, so the metrics
-# table shows what they add (src/baseline.py).
-M7_COLUMNS = ["log_distance", "keeper_distance", "pass_high", "pass_low", "any_defender_in_cone",
+# Freeze-frame, pass-height and distance-shape columns, added on top of the core
+# shot features. The baseline is also fitted without them, so the metrics table
+# shows what they add (src/baseline.py).
+EXTRA_COLUMNS = ["log_distance", "keeper_distance", "pass_high", "pass_low", "any_defender_in_cone",
               "keeper_missing", "defenders_in_cone", "head_x_distance"]
 
 # One-hot encoded, with one reference level per category that gets no column.

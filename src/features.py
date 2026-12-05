@@ -21,8 +21,7 @@ HALF_GOAL_WIDTH = 4.0         # posts at y = 36 and y = 44
 
 # Play patterns with fewer shots than this are folded into Regular Play, the
 # reference category. At a goal rate near 9.5%, 200 shots hold only about 19
-# goals, too few to estimate a coefficient of their own. The counts behind
-# this are in NOTES.md (M2).
+# goals, too few to estimate a coefficient of their own.
 MIN_PLAY_PATTERN_SHOTS = 200
 COMMON_PLAY_PATTERN = "Regular Play"
 
@@ -58,7 +57,7 @@ def shot_angle(x, y):
     return np.degrees(np.arctan2(cross, dot))
 
 
-# ---------- freeze frame (M7) ----------
+# ---------- freeze frame ----------
 
 LEFT_POST = (GOAL_X, GOAL_Y - HALF_GOAL_WIDTH)
 RIGHT_POST = (GOAL_X, GOAL_Y + HALF_GOAL_WIDTH)
@@ -110,8 +109,7 @@ def assist_type(assisted, is_cross, is_through_ball, is_cutback):
 
     A pass can carry more than one flag: most cutbacks are also flagged as
     crosses, and a few lofted through balls are too. The order of the checks
-    below is the precedence rule: the most specific flag wins. The counts
-    behind this choice are in NOTES.md (M2).
+    below is the precedence rule: the most specific flag wins.
     """
     if not assisted:
         return "unassisted"
@@ -176,7 +174,7 @@ def build_features(shots):
     f["distance"] = shot_distance(x_on_pitch, shots["y"])
     # The log lets each extra metre matter less the further out the shot is. Kept
     # alongside distance, not instead of it: cross-validation on the training
-    # matches preferred both (NOTES.md, M7).
+    # matches preferred both (python -m src.baseline --feature-cv).
     f["log_distance"] = np.log(f["distance"])
     f["angle"] = shot_angle(x_on_pitch, shots["y"])
     f["body_part"] = shots["body_part"].map(body_part_group)
