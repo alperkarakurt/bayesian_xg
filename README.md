@@ -19,8 +19,8 @@ shrinkage plot, and one-page scout reports written in plain English.
 The model is built and tested on four European leagues first, where StatsBomb's open data has every
 shot, and then rebuilt for MLS season totals.
 
-Every result in this README sits between `<!-- ...:START -->` and `<!-- ...:END -->` markers. The
-script that computed it writes it there, so no result below is typed by hand.
+The numbers in this README are not typed in: each pipeline script writes its results into the README
+between `<!-- ...:START -->` and `<!-- ...:END -->` markers, so the text always matches the code.
 
 ## Data
 
@@ -89,7 +89,7 @@ No match has shots in both sets.
 | Model | Log loss | Brier score | Predicted goals | Actual goals |
 |---|---|---|---|---|
 | Constant rate (training goal rate for every shot) | 0.3020 | 0.0816 | 725.4 ± 25.6 | 673 |
-| Baseline, without the M7 features (logistic regression) | 0.2516 | 0.0708 | 709.8 ± 23.4 | 673 |
+| Baseline, core features only (logistic regression) | 0.2516 | 0.0708 | 709.8 ± 23.4 | 673 |
 | Baseline (logistic regression) | 0.2445 | 0.0689 | 708.6 ± 23.2 | 673 |
 | StatsBomb xG | 0.2386 | 0.0669 | 673.0 ± 22.5 | 673 |
 | Bayesian, population xG (θ = 0) | 0.2442 | 0.0689 | 701.3 ± 23.0 | 673 |
@@ -173,7 +173,7 @@ Fitted on the first half of 2015/16 only (758 matches,
 | Everyone finishes like an average finisher | 2.23 | +0.125 | -0.099 to +0.374 |
 | First-half record carries over (goals − xG per shot) | 2.51 | +1.443 | +0.271 to +2.669 |
 | Model's shrunk finishing estimate | 2.20 | — | — |
-| Model with the shot-volume prior (M10) | 2.11 | -0.362 | -1.252 to +0.368 |
+| Model with the shot-volume prior | 2.11 | -0.362 | -1.252 to +0.368 |
 
 Players with at least 30 first-half shots. **Carry-over:** of a player's first-half over-performance
 (goals − xG per shot), a share of **0.20** showed up in the second half (90% interval -0.02 to
@@ -182,7 +182,7 @@ shot-volume prior 0.09. As a group, these players scored +0.7 goals per 100
 second-half shots above an average finisher; the model forecast +0.2, and the model with the
 shot-volume prior +1.7.
 
-**Shot-volume prior (M10):** finishing skill rises by γ = +0.117 log-odds per SD of first-half shot
+**Shot-volume prior:** finishing skill rises by γ = +0.117 log-odds per SD of first-half shot
 volume (90% interval +0.055 to +0.181). Fit: max R-hat
 1.0047, 0 divergences.
 <!-- BACKTEST:END -->
@@ -197,11 +197,10 @@ of a streak carried over than the model expected.
 The green line tests a change to the model: centring each player's finishing skill on shot volume
 instead of one common average, because players who shoot more finish slightly better. The link is
 real in both data sets, and here it forecast individual players a little better, though within the
-noise. But it over-forecast
-the group (compare the green line with the black diamonds), and in MLS below it forecast worse, so the
-rankings keep the common average. A likely reason is that volume is partly caused by finishing: a
-player on a hot streak keeps getting picked and shoots more, so the fitted link includes luck that
-does not repeat.
+noise. But it over-forecast the group (compare the green line with the black diamonds), and in MLS
+below it forecast worse, so the rankings keep the common average. A likely reason is that volume is
+partly caused by finishing: a player on a hot streak keeps getting picked and shoots more, so the
+fitted link includes luck that does not repeat.
 
 Full results, including every player with shots in both halves and the best first-half records, are in
 [reports/backtest.md](reports/backtest.md).
@@ -232,7 +231,7 @@ to 0.107.
 | Last season's record carries over (2025) | 5.75 | +27.624 | +10.837 to +50.989 |
 | Career record carries over (2013-2025) | 5.22 | +21.811 | +5.674 to +45.120 |
 | Model's shrunk finishing estimate | 2.33 | — | — |
-| Model with the shot-volume prior (M10) | 2.54 | +1.024 | -0.001 to +2.094 |
+| Model with the shot-volume prior | 2.54 | +1.024 | -0.001 to +2.094 |
 
 Of a returning regular's career record above xG, a share of **-0.03** showed up in 2026
 (90% interval -0.11 to 0.07); of last season's record alone, -0.03
@@ -241,7 +240,7 @@ shot-volume prior -0.01. As a group, these regulars scored +0.9 goals per 100 sh
 an average 2026 finisher would have from the same chances; the model forecast +0.1, and the model
 with the shot-volume prior +1.9.
 
-**Shot-volume prior (M10):** in the 2013-2025 fit, finishing skill rises by γ = +0.131
+**Shot-volume prior:** in the 2013-2025 fit, finishing skill rises by γ = +0.131
 log-odds per SD of shots per season (90% interval +0.108 to
 +0.155). The watch list below uses the common average.
 
@@ -359,8 +358,6 @@ tests/           one test file per module
 notebooks/eda.ipynb   goal rates by distance, angle, body part and assist type; shot heatmap
 reports/         every generated table, figure and page
 DEVELOPMENT.md   how to run, use and change the code
-NOTES.md         milestone notes: worked examples by hand and interview questions
-PLAN.md          the plan the project was built to
 ```
 
 ## Limitations
@@ -386,13 +383,9 @@ PLAN.md          the plan the project was built to
   this project's models overstates how much better it would do on shots it has never seen.
 - **Same-season test set.** The split by match tests how the model does on new matches, not on a new
   season.
-- **"Average finisher" xG runs lower than the average shot's goal rate.** Better finishers take more
-  of the shots, so the population xG of an average finisher sits below the actual goal total. This
-  follows from the definition and is not a calibration error; `NOTES.md` (M4) splits the gap into its
-  causes.
-
-## More detail
-
-[`NOTES.md`](NOTES.md) walks through each milestone. It includes the shot-angle formula and one shot's
-xG worked by hand, the sampler problems and how they were fixed, the parameter-recovery test, and the
-shrinkage checked against the textbook formula.
+- **"Average finisher" xG runs lower than the average shot's goal rate.** The Bayesian xG sets every
+  shooter's skill to average, so it predicts fewer goals than were scored, for two reasons. The
+  logistic curve bends upward at these probabilities, so an above-average finisher gains more than a
+  below-average one loses; and better finishers take more of the shots. With each player's own skill
+  put back, the model reproduces the training goals. The gap follows from the definition and is not a
+  calibration error.

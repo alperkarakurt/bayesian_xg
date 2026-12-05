@@ -1,8 +1,7 @@
 # Development guide
 
-This guide is for anyone who has found this repository and wants to run it, use its results, or change it.
-The [README](README.md) says what the project found, [NOTES.md](NOTES.md) explains why each choice was made
-(with worked examples), and this file explains how to work with the code.
+How to run the pipeline, use its outputs and change the code. The [README](README.md) covers the method and
+the findings.
 
 ## 1. What you can use without running anything
 
@@ -49,7 +48,7 @@ the saved posterior samples all go in `data/`, which is not committed. No accoun
 data sources are free and public.
 
 ```
-git clone <this repository's URL>
+git clone https://github.com/alperkarakurt/bayesian_xg.git
 cd bayesian_xg
 python -m venv .venv
 .venv\Scripts\activate              # Windows
@@ -89,7 +88,7 @@ options, so `--help` would simply run them.
   `pl`, `laliga`, `seriea`, `ligue1`. The tables always hold exactly the leagues named in the last run.
   Files already in `data/raw/` are not downloaded again, so an interrupted download resumes where it stopped.
 - `src.ingest --summary` prints shots and goals per league from the existing database, without downloading.
-- `src.baseline --feature-cv` prints the cross-validation on the training matches that chose the M7 features
+- `src.baseline --feature-cv` prints the cross-validation on the training matches that chose the extra features
   (freeze frame, pass height, distance terms), without fitting or storing anything.
 - `src.model --fit train` or `--fit full` runs one of the two fits instead of both.
 - `src.backtest --no-fit` and `src.mls --no-fit` rebuild their reports from the saved posteriors, sampling
@@ -196,9 +195,9 @@ theta = theta_draws(az.from_netcdf("data/posterior_mls_to2026.nc"), [player_id])
   every season before it and forecasts it, and the watch list ranks its players for the season after. Then
   update the README's link to the ranking CSV, whose name includes the season. If the season is still being
   played, the ranking uses only the games played so far; the report states how many.
-- **The shot-volume prior (M10).** `VOLUME_PRIOR` in `src/model.py` switches the main fits and the MLS watch
+- **The shot-volume prior.** `VOLUME_PRIOR` in `src/model.py` switches the main fits and the MLS watch
   list from one common average to skill centred on shot volume. It is off, because it forecast worse in the
-  MLS back-test (NOTES, M10). The back-tests fit both versions whatever it says.
+  MLS back-test (see the README). The back-tests fit both versions whatever it says.
 - **Sampler settings.** `CHAINS`, `TUNE`, `DRAWS` and `TARGET_ACCEPT` in `src/model.py`; the MLS fits use
   `MLS_TUNE` and `MLS_DRAWS` in `src/mls.py`. If a fit reports R-hat above 1.01 or a low effective sample size,
   raise the draws. If it reports divergences, raise `TARGET_ACCEPT` toward 0.99. The chains run in parallel on
@@ -208,9 +207,9 @@ theta = theta_draws(az.from_netcdf("data/posterior_mls_to2026.nc"), [player_id])
   which a test checks the download against. The pipeline was built and tested on the four 2015/16 leagues,
   so check the data summary and the test results carefully after adding anything else.
 
-## 6. Rules the code follows
+## 6. Conventions
 
-If you change the code, keep these, because the project's credibility rests on them:
+Changes to the code should keep to these:
 
 1. **No typed results.** Every number in the README sits between markers such as `<!-- METRICS:START -->` and
    `<!-- METRICS:END -->`, and the module that computes it writes it there with `write_readme_block` in
